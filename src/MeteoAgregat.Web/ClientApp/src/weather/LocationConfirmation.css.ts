@@ -1,0 +1,17 @@
+import { globalStyle } from '@vanilla-extract/css';
+import { tokens } from '../styles/tokens';
+
+globalStyle('.location-confirmation', {
+  margin: 'auto',
+  maxHeight: 'calc(100% - 32px)',
+  overflowY: 'auto',
+  overflowWrap: 'anywhere',
+  '@media': {
+    '(prefers-color-scheme: dark)': {
+      background: tokens.color.text,
+      color: tokens.color.white,
+    },
+  },
+});
+globalStyle('.location-confirmation > .icon-button', { float: 'right' });
+globalStyle('.location-confirmation .form-actions', { flexWrap: 'wrap' });

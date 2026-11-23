@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+export function Header({ home = false, accountLink }: { home?: boolean; accountLink?: ReactNode }) {
+  return (
+    <header className="site-header">
+      <a className="brand" href="/" aria-label="MeteoAgregat">
+        <img src="/assets/brand.svg" alt="" width="34" height="34" />
+        <span>
+          Meteo<span className="brand-accent">Agregat</span>
+        </span>
+      </a>
+      <nav aria-label="Основна навігація">
+        {home ? (
+          <>
+            <a href="/" aria-current="page">
+              Прогноз
+            </a>
+            <span id="authNav">{accountLink}</span>
+          </>
+        ) : (
+          <a href="/">← До прогнозу</a>
+        )}
+      </nav>
+    </header>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="site-footer">
+      <span>MeteoAgregat · навчальний вебсервіс</span>
+      <a href="/terms.html">Про сервіс та умови</a>
+      <a href="/privacy.html">Політика приватності</a>
+      <span>
+        Open-Meteo ·{' '}
+        <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">
+          OpenWeather
+        </a>{' '}
+        · MET Norway · WeatherAPI.com
+      </span>
+    </footer>
+  );
+}

@@ -1,0 +1,79 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{ts,tsx,js,mjs,css,html}]
+indent_size = 2
+
+[*.cs]
+csharp_preserve_single_line_blocks = false
+csharp_preserve_single_line_statements = false
+max_line_length = 120
+
+[src/MeteoAgregat.Infrastructure/Persistence/Migrations/20261108145313_InitialSchema.cs]
+end_of_line = crlf
+charset = utf-8-bom
+
+[src/MeteoAgregat.Infrastructure/Persistence/Migrations/20261108155427_LocationCountry.cs]
+end_of_line = crlf
+charset = utf-8-bom
+
+[src/MeteoAgregat.Infrastructure/Persistence/Migrations/20261108180651_MetHttpCacheMetadata.cs]
+end_of_line = crlf
+charset = utf-8-bom
+
+[src/MeteoAgregat.Infrastructure/Persistence/Migrations/20261108203602_MetRequestInterval.cs]
+end_of_line = crlf
+charset = utf-8-bom
+
+[src/MeteoAgregat.Infrastructure/Persistence/Migrations/20261121082058_RememberedSession.cs]
+end_of_line = crlf
+charset = utf-8-bom
+
+[tests/MeteoAgregat.IntegrationTests/Browser/AccountBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/ForecastPresentationBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/GeolocationAccessBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/GuestBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/InformationBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/InformationLayoutBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/ReactHostingBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/ReactLayoutBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/SolarBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/TimelineBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/UsabilityBrowserTests.cs]
+end_of_line = crlf
+
+[tests/MeteoAgregat.IntegrationTests/Browser/WeatherUxBrowserTests.cs]
+end_of_line = crlf

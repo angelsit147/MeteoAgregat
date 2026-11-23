@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>MeteoAgregat-Web-Development</UserSecretsId>
+  </PropertyGroup>
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);ClientApp/**</DefaultItemExcludes>
+    <ClientDir>$(MSBuildProjectDirectory)/ClientApp</ClientDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClientSource Include="ClientApp/src/**/*;ClientApp/tsconfig.json;ClientApp/vite.config.mjs;ClientApp/package*.json" />
+    <None Include="@(ClientSource);ClientApp/tests/**/*" />
+    <Content Remove="wwwroot/assets/react/**" />
+    <Content Include="wwwroot/assets/react/privacy.html" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="wwwroot/assets/react/terms.html" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="wwwroot/assets/react/client.js" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="wwwroot/assets/react/client.css" CopyToPublishDirectory="PreserveNewest" />
+    <UpToDateCheckInput Include="@(ClientSource)" />
+    <UpToDateCheckOutput Include="wwwroot/assets/react/client.js;wwwroot/assets/react/client.css;wwwroot/assets/react/privacy.html;wwwroot/assets/react/terms.html" />
+  </ItemGroup>
+  <Target
+    Name="InstallClient"
+    Inputs="ClientApp/package-lock.json;ClientApp/package.json"
+    Outputs="ClientApp/node_modules/.meteo-installed">
+    <Exec WorkingDirectory="$(ClientDir)" Command="npm ci --no-fund --no-audit" />
+    <Touch Files="ClientApp/node_modules/.meteo-installed" AlwaysCreate="true" />
+  </Target>
+  <Target
+    Name="BuildClient"
+    BeforeTargets="PrepareForBuild"
+    DependsOnTargets="InstallClient"
+    Inputs="@(ClientSource);ClientApp/node_modules/.meteo-installed"
+    Outputs="wwwroot/assets/react/client.js;wwwroot/assets/react/client.css;wwwroot/assets/react/privacy.html;wwwroot/assets/react/terms.html">
+    <Exec WorkingDirectory="$(ClientDir)" Command="npm run build" />
+  </Target>
+  <ItemGroup>
+    <ProjectReference Include="..\MeteoAgregat.Core\MeteoAgregat.Core.csproj" />
+    <ProjectReference Include="..\MeteoAgregat.Infrastructure\MeteoAgregat.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

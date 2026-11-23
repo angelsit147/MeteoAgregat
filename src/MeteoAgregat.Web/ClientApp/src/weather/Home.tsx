@@ -1,0 +1,522 @@
+import { Button, StatusMessage, LoadingState, ErrorState } from '../components/Feedback';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, request, errorMessage } from '../api';
+import { guid, loginLink } from '../navigation';
+import { account, loadAccount, setFavorite, saveUnit, favoriteHeading } from '../session';
+import {
+  clearHistory,
+  guestUnit,
+  historyLocations,
+  rememberLocation,
+  saveGuestUnit,
+  storageFallback,
+} from '../storage';
+import { locationDescription, locationName, validateForecast } from '../weather/model';
+import { Search, type SearchHandle, type Candidate } from '../Search';
+import { WeatherCard } from './ForecastCard';
+import { Icon } from './Icon';
+import { expiry, type Forecast, type Place, type Unit } from './types';
+import {
+  LocationConfirmation,
+  type LocationLabel,
+  type LocationProposal,
+} from './LocationConfirmation';
+type State = { title: string; message: string; busy?: boolean; retry?: boolean; search?: boolean };
+type Packet = { forecast: Forecast; received: number; expires: number; accuracy?: number | null };
+export function Home() {
+  const [proposal, propose] = useState<LocationProposal | null>(null);
+  const proposalRef = useRef<LocationProposal | null>(null);
+  const previewRequest = useRef<AbortController | null>(null);
+  const geoPending = useRef(false);
+  const [packet, show] = useState<Packet | null>(null),
+    [state, setState] = useState<State | null>(null);
+  const [feedback, notify] = useState({ text: '', kind: 'info' }),
+    [geoBusy, setGeoBusy] = useState(false),
+    [saving, save] = useState(false);
+  const [, refreshView] = useState(0);
+  const rerender = () => refreshView((v) => v + 1),
+    notice = (text: string, kind = 'info') => notify({ text, kind });
+  const search = useRef<SearchHandle>(null),
+    operation = useRef<AbortController | null>(null),
+    geoId = useRef(0),
+    manual = useRef(false),
+    last = useRef<Place | null>(null);
+  const unit = account.profile?.temperatureUnit || guestUnit(),
+    items = historyLocations(),
+    f = packet?.forecast;
+  const saved = !!f && account.favorites.some((p) => p.locationId === f.location.locationId),
+    full = !!account.user && account.favorites.length >= account.favoriteLimit;
+  function geo(busy: boolean) {
+    geoPending.current = busy;
+    setGeoBusy(busy);
+  }
+  function start() {
+    previewRequest.current?.abort();
+    proposalRef.current = null;
+    propose(null);
+    manual.current = true;
+    ++geoId.current;
+    geo(false);
+    operation.current?.abort();
+    const c = new AbortController();
+    operation.current = c;
+    show(null);
+    return c;
+  }
+  async function fetchLocation(place: Place, c: AbortController, accuracy?: number | null) {
+    last.current = place;
+    setState({
+      title: 'Збираємо прогноз…',
+      message: 'Порівнюємо доступні погодні джерела. Це може тривати кілька секунд.',
+      busy: true,
+    });
+    try {
+      const forecast = validateForecast(
+        await request('/api/forecasts?locationId=' + encodeURIComponent(place.locationId), {
+          signal: c.signal,
+        }),
+      );
+      if (c.signal.aborted) return;
+      const received = performance.now(),
+        expires = expiry(forecast);
+      if (!(expires > Date.parse(forecast.servedAtUtc)))
+        throw Error('Строк актуальності прогнозу вже завершився. Оновіть прогноз.');
+      rememberLocation(forecast.location);
+      const url = new URL(location.href);
+      url.searchParams.set('locationId', place.locationId);
+      history.replaceState(null, '', '/' + url.search);
+      setState(null);
+      show({ forecast, received, expires, accuracy });
+    } catch (e) {
+      if (!c.signal.aborted)
+        setState(
+          e instanceof ApiError && e.status === 404
+            ? {
+                title: 'Місто більше недоступне',
+                message: 'Виберіть інше місто в пошуку.',
+                search: true,
+              }
+            : { title: 'Прогноз тимчасово недоступний', message: errorMessage(e), retry: true },
+        );
+    }
+  }
+  function open(place: Place) {
+    if (guid(place?.locationId)) {
+      if (geoBusy) notice('');
+      void fetchLocation(place, start());
+    }
+  }
+  async function resolve(
+    body: { lat: number; lon: number } | Pick<Candidate, 'provider' | 'externalId'>,
+    accuracy?: number | null,
+  ) {
+    if (geoBusy) notice('');
+    const c = start();
+    setState({
+      title: 'Відкриваємо локацію…',
+      message: 'lat' in body ? 'Підтверджуємо координати пристрою.' : 'Перевіряємо вибране місто.',
+      busy: true,
+    });
+    try {
+      const place = await request<Place>('/api/locations/resolve', {
+        method: 'POST',
+        body,
+        signal: c.signal,
+      });
+      if (c.signal.aborted) return;
+      if (!guid(place?.locationId))
+        throw new Error('Сервер повернув некоректний ідентифікатор локації.');
+      await fetchLocation(place, c, accuracy);
+    } catch (e) {
+      if (!c.signal.aborted)
+        setState({ title: 'Не вдалося відкрити локацію', message: errorMessage(e) });
+    }
+  }
+  function locate() {
+    if (geoPending.current || proposalRef.current) return;
+    if (!isSecureContext || !navigator.geolocation) {
+      notice(
+        'Геолокація недоступна. Відкрийте сайт через HTTPS або скористайтеся пошуком.',
+        'warning',
+      );
+      return;
+    }
+    manual.current = true;
+    const id = ++geoId.current;
+    previewRequest.current?.abort();
+    const preview = new AbortController();
+    previewRequest.current = preview;
+    geo(true);
+    notice('Визначаємо координати пристрою…');
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        if (id !== geoId.current) return;
+        const {
+          latitude: lat,
+          longitude: lon,
+          accuracy,
+        } = position?.coords ?? { latitude: NaN, longitude: NaN, accuracy: NaN };
+        if (
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lon) ||
+          Math.abs(lat) > 90 ||
+          Math.abs(lon) > 180
+        ) {
+          geo(false);
+          notice('Не вдалося отримати коректні координати. Скористайтеся пошуком.', 'warning');
+          return;
+        }
+        notice('Визначаємо приблизну назву місця…');
+        let label: LocationLabel | null = null;
+        let warning =
+          'Назви може не бути в довіднику. Можна використати координати або вибрати місто вручну.';
+        try {
+          label = await request<LocationLabel | null>('/api/locations/preview', {
+            method: 'POST',
+            body: { lat, lon },
+            signal: preview.signal,
+          });
+        } catch (error) {
+          if (preview.signal.aborted || id !== geoId.current) return;
+          warning = errorMessage(error);
+        }
+        if (preview.signal.aborted || id !== geoId.current) return;
+        const next = {
+          lat,
+          lon,
+          accuracy: Number.isFinite(accuracy) && accuracy >= 0 ? accuracy : null,
+          label,
+          warning,
+        };
+        proposalRef.current = next;
+        propose(next);
+        geo(false);
+        notice('');
+      },
+      (e) => {
+        if (id !== geoId.current) return;
+        geo(false);
+        notice(
+          e.code === 1
+            ? 'Доступ до локації відхилено. Скористайтеся пошуком міста.'
+            : e.code === 3
+              ? 'Час визначення локації вичерпано. Повторіть спробу або скористайтеся пошуком.'
+              : 'Координати недоступні. Повторіть спробу або скористайтеся пошуком.',
+          'warning',
+        );
+        search.current?.focus();
+      },
+      { timeout: 10000, maximumAge: 0, enableHighAccuracy: true },
+    );
+  }
+  function cancelLocation() {
+    ++geoId.current;
+    previewRequest.current?.abort();
+    proposalRef.current = null;
+    propose(null);
+    geo(false);
+    notice('');
+    requestAnimationFrame(() => search.current?.focus());
+  }
+  function confirmLocation() {
+    const accepted = proposalRef.current;
+    if (!accepted) return;
+    proposalRef.current = null;
+    propose(null);
+    search.current?.clear();
+    void resolve({ lat: accepted.lat, lon: accepted.lon }, accepted.accuracy);
+  }
+  useEffect(() => {
+    let mounted = true;
+    const changed = (e: Event) => {
+      rerender();
+      if ((e as CustomEvent).detail) notice((e as CustomEvent).detail, 'warning');
+    };
+    const failed = (e: Event) => notice((e as CustomEvent).detail, 'warning');
+    const storage = () =>
+      notice(
+        'Сховище браузера недоступне. Історія й гостьові одиниці працюватимуть у пам’яті цієї сторінки.',
+        'warning',
+      );
+    const offline = () => notice('Ви не в мережі. Новий прогноз зараз недоступний.', 'warning');
+    window.addEventListener('accountchanged', changed);
+    window.addEventListener('favoritesunavailable', failed);
+    window.addEventListener('storageunavailable', storage);
+    window.addEventListener('offline', offline);
+    if (storageFallback()) storage();
+    Promise.resolve().then(async () => {
+      if (!mounted) return;
+      await loadAccount();
+      if (!mounted || manual.current) return;
+      const id = new URLSearchParams(location.search).get('locationId');
+      if (id !== null && !guid(id)) {
+        setState({
+          title: 'Некоректне посилання на місто',
+          message: 'Виберіть місто в пошуку.',
+          search: true,
+        });
+        return;
+      }
+      const initial = guid(id)
+        ? { locationId: id }
+        : (account.profile?.defaultLocation ?? historyLocations()[0]);
+      if (initial) open(initial);
+    });
+    return () => {
+      mounted = false;
+      operation.current?.abort();
+      previewRequest.current?.abort();
+      proposalRef.current = null;
+      ++geoId.current;
+      window.removeEventListener('accountchanged', changed);
+      window.removeEventListener('favoritesunavailable', failed);
+      window.removeEventListener('storageunavailable', storage);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
+  async function favorite() {
+    if (!f || saving) return;
+    if (!account.user) {
+      location.assign(loginLink());
+      return;
+    }
+    save(true);
+    try {
+      if (await setFavorite(f.location.locationId, !saved, f.location))
+        notice(saved ? 'Місто видалено з обраного.' : 'Місто додано в обране.');
+    } catch (e) {
+      notice(errorMessage(e), 'error');
+    } finally {
+      save(false);
+    }
+  }
+  async function changeUnit(next: Unit) {
+    if (next === unit) return;
+    try {
+      if (account.user) await saveUnit(next);
+      else {
+        saveGuestUnit(next);
+        rerender();
+      }
+    } catch (e) {
+      notice(
+        (e as { status: number }).status === 409
+          ? 'Налаштування змінено в іншій сесії. Відкрийте профіль і завантажте актуальні дані.'
+          : errorMessage(e),
+        'error',
+      );
+    }
+  }
+  const placeButton = (p: Place) => (
+    <button key={p.locationId} type="button" className="location-item" onClick={() => open(p)}>
+      <strong>{locationName(p)}</strong>
+      <span className="muted small">{locationDescription(p)}</span>
+    </button>
+  );
+  return (
+    <>
+      <StatusMessage id="notice" kind={feedback.kind} hidden={!feedback.text}>
+        {feedback.text}
+      </StatusMessage>
+      <section className="search-panel" aria-label="Вибір локації">
+        <div className="search-widget" id="citySearch">
+          <Search
+            label="Пошук населеного пункту"
+            ref={search}
+            selected={(v) => resolve({ provider: v.provider, externalId: v.externalId })}
+          />
+        </div>
+        <button
+          id="geolocate"
+          type="button"
+          className="button secondary"
+          onClick={locate}
+          disabled={geoBusy}
+        >
+          <span aria-hidden="true">⌖</span> Моя локація
+        </button>
+        {geoBusy && (
+          <Button className="button secondary" onClick={cancelLocation}>
+            Скасувати визначення
+          </Button>
+        )}
+      </section>
+      {proposal && (
+        <LocationConfirmation
+          proposal={proposal}
+          cancel={cancelLocation}
+          confirm={confirmLocation}
+        />
+      )}
+      <div className="weather-layout">
+        <div className="forecast-column">
+          <section
+            id="weatherState"
+            className="empty-card card"
+            aria-live="polite"
+            aria-busy={!!state?.busy}
+            hidden={!!packet}
+          >
+            {state ? (
+              <>
+                {state.busy ? (
+                  <LoadingState title={state.title} description={state.message} />
+                ) : (
+                  <ErrorState title={state.title} description={state.message} />
+                )}
+                {state.search && (
+                  <Button onClick={() => search.current?.focus()}>Знайти місто</Button>
+                )}
+                {state.retry && (
+                  <button
+                    className="button primary"
+                    onClick={() => last.current && open(last.current)}
+                  >
+                    Повторити запит
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="empty-art" id="emptyIcon">
+                  <Icon condition="PartlyCloudy" isDay />
+                </div>
+
+                <h2>Знайдіть своє місто</h2>
+                <p className="muted">
+                  Оберіть локацію в пошуку або дозвольте визначити координати.
+                </p>
+              </>
+            )}
+          </section>
+          <section id="forecast" aria-label="П’ятиденний прогноз" hidden={!packet}>
+            {packet && (
+              <>
+                <WeatherCard
+                  key={packet.received}
+                  {...packet}
+                  unit={unit}
+                  changeUnit={changeUnit}
+                  saved={saved}
+                  limit={!saved && full}
+                  favorite={favorite}
+                  favoriteBusy={saving}
+                  refresh={() => last.current && open(last.current)}
+                  expire={(message) => {
+                    show(null);
+                    setState({
+                      title: 'Прогноз потребує оновлення',
+                      message,
+                      retry: true,
+                    });
+                  }}
+                />
+                <Credits />
+              </>
+            )}
+          </section>
+        </div>
+        <aside className="sidebar">
+          <section className="card sidebar-card">
+            <div className="section-heading">
+              <h2>Нещодавно</h2>
+              <button
+                id="clearHistory"
+                className="text-button small"
+                disabled={!items.length}
+                onClick={() => {
+                  clearHistory();
+                  notice('Історію очищено.');
+                }}
+              >
+                Очистити
+              </button>
+            </div>
+            <p className="muted small">Останні 5 відкритих локацій</p>
+            <div id="history">
+              {items.length ? (
+                items.map(placeButton)
+              ) : (
+                <p className="empty-list">Ваша історія почнеться з першого прогнозу.</p>
+              )}
+            </div>
+          </section>
+          <section className="card sidebar-card" id="favoritesPanel">
+            <div className="section-heading">
+              <h2 id="favoritesHeading" aria-live="polite">
+                {favoriteHeading()}
+              </h2>
+              <span aria-hidden="true">☆</span>
+            </div>
+            <p id="favoriteLimitNote" className="favorite-limit-note" hidden={!full}>
+              Можна зберегти до 5 обраних міст. Видаліть одне з них, щоб додати нове.
+            </p>
+            <div id="favorites">
+              {!account.user ? (
+                <>
+                  <p className="muted small">
+                    {account.pendingLogout
+                      ? 'Вихід ще не завершено. Приватні дані приховано.'
+                      : 'Увійдіть, щоб зберігати важливі для вас міста на різних пристроях.'}
+                  </p>
+                  <a href={loginLink()} className="button secondary full">
+                    Увійти до акаунта
+                  </a>
+                </>
+              ) : account.favorites.length ? (
+                account.favorites.map((p) => (
+                  <div className="favorite-row" key={p.locationId}>
+                    {placeButton(p)}
+                    <button
+                      className="icon-button small"
+                      aria-label={'Видалити ' + locationName(p) + ' з обраного'}
+                      onClick={() =>
+                        setFavorite(p.locationId, false).catch((e) =>
+                          notice(errorMessage(e), 'error'),
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <p className="empty-list">Додайте місто з погодної картки.</p>
+              )}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
+function Credits() {
+  const link = (name: string, href: string) => (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {name}
+    </a>
+  );
+  return (
+    <div id="sources" className="attribution" aria-label="Джерела погодних даних">
+      <div id="sourceContent">
+        Використовувані сервіси: {link('Open-Meteo', 'https://open-meteo.com/')} ·{' '}
+        {link('MET Norway', 'https://www.met.no/')} ·{' '}
+        {link('Powered by WeatherAPI.com', 'https://www.weatherapi.com/')}
+        <span className="openweather-credit">
+          {' '}
+          {link('Weather data provided by OpenWeather', 'https://openweathermap.org/')}{' '}
+          <a href="https://openweathermap.org/">
+            <img src="/assets/openweather-logo.png" width="60" height="34" alt="OpenWeather" />
+          </a>{' '}
+        </span>
+        <p>
+          Open-Meteo та MET Norway:{' '}
+          {link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/')} · OpenWeather:{' '}
+          {link('ODbL', 'https://openweathermap.org/guide')}. Дані узгоджено сервісом MeteoAgregat.{' '}
+          <a href="/terms.html#weather-sources">Умови джерел</a>
+        </p>
+        <p>Прогноз орієнтовний. За небезпечних погодних умов перевіряйте офіційні попередження.</p>
+      </div>
+    </div>
+  );
+}

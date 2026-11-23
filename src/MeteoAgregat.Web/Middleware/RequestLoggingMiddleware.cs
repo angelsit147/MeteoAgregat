@@ -1,0 +1,30 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics;
+
+namespace MeteoAgregat.Web.Middleware;
+
+public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
+{
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            var aborted = context.RequestAborted.IsCancellationRequested;
+            logger.Log(
+                aborted ? LogLevel.Debug : LogLevel.Information,
+                "HTTP {Method} {Endpoint} returned {StatusCode} in {ElapsedMs} ms; TraceId {TraceId}",
+                context.Request.Method,
+                (context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint)?.DisplayName
+                    ?? "unmatched",
+                aborted ? 499 : context.Response.StatusCode,
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                Activity.Current?.Id ?? context.TraceIdentifier
+            );
+        }
+    }
+}
