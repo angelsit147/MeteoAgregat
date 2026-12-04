@@ -15,8 +15,6 @@ artifacts/
 *.log
 *.binlog
 
-/tests/
-/src/MeteoAgregat.Web/ClientApp/tests/
 /scripts/Test-*.ps1
 /scripts/Smoke-*.ps1
 /scripts/Account-SmokeHelpers.ps1
@@ -62,3 +60,30 @@ src/MeteoAgregat.Web/wwwroot/assets/react/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local analysis, development notes and course-work materials
+.sonarqube/
+/docs/
+/scripts/
+/AGENTS.md
+/IMPLEMENTATION_PLAN.md
+/MeteoAgregat.TestReview.sln
+/*.zip
+/*.7z
+/*.rar
+*.jtl
+coverage*.xml
+coverage*.json
+
+# Private deployment settings and key/database exports
+**/appsettings.Development.json
+**/appsettings.Production.json
+!**/appsettings.*.example.json
+**/*.pubxml
+**/*.pubxml.user
+!**/*.example.pubxml
+*.pem
+*.bacpac
+*.dacpac
+~$*
+*.tmp

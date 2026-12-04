@@ -42,6 +42,17 @@ public sealed class WeatherApiOptions
 
 public sealed class MetNorwayOptions
 {
+    private static readonly string[] ReservedDomainSuffixes =
+    [
+        ".example",
+        ".invalid",
+        ".test",
+        ".localhost",
+        ".example.com",
+        ".example.org",
+        ".example.net",
+    ];
+
     public bool Enabled { get; set; } = true;
     public string? UserAgent
     {
@@ -89,16 +100,7 @@ public sealed class MetNorwayOptions
             return false;
         domain = domain.ToLowerInvariant();
         return domain is not ("example.com" or "example.org" or "example.net")
-            && !new[]
-            {
-                ".example",
-                ".invalid",
-                ".test",
-                ".localhost",
-                ".example.com",
-                ".example.org",
-                ".example.net",
-            }.Any(domain.EndsWith);
+            && !ReservedDomainSuffixes.Any(domain.EndsWith);
     }
 }
 

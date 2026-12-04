@@ -169,10 +169,27 @@ export function WeatherCard({
     );
     return () => clearTimeout(timer);
   });
+  useEffect(() => {
+    const synchronize = () => {
+      if (document.visibilityState !== 'visible') return;
+      const current = Date.parse(f.servedAtUtc) + performance.now() - received;
+      const local = new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(current);
+      if (local !== f.days[0].localDate) expire('Настав новий день. Оновіть прогноз.');
+      else if (current >= expires) expire('Строк актуальності прогнозу завершився.');
+      else tick((t) => t + 1);
+    };
+    document.addEventListener('visibilitychange', synchronize);
+    return () => document.removeEventListener('visibilitychange', synchronize);
+  }, [f, received, expires, zone, expire]);
   const t = chosen ? timeLabel(chosen).time : '',
     distance = Math.abs((chosen?.at ?? now) - now);
   let caption = past
-    ? (auto ? 'Погода близько ' : 'Розрахунок погоди на ') + t + (auto ? ' (розрахунок)' : '')
+    ? (auto ? 'Найближчі модельні дані · ' : 'Розрахунок погоди на ') + t
     : (auto ? 'Найближчий прогноз · ' : 'Прогноз на ') + t;
   if (past && auto && distance > 5400000)
     caption = 'Розрахунок погоди на ' + t + '. Новіших даних немає';
@@ -374,14 +391,18 @@ export function WeatherCard({
               ? ' · часова зона місцевості невідома'
               : ''}
           </p>
-          <div id="timelineControls" className="section-heading" hidden={!today}>
+          <div id="timelineControls" className="section-heading">
             <p className="muted small">Минулі години: розрахунки. Наступні: прогноз.</p>
             <button
               type="button"
               id="nearestNow"
               aria-label="Показати прогноз для проміжку, найближчого до поточного часу"
               aria-pressed={auto}
-              onClick={() => select(null)}
+              disabled={auto}
+              onClick={() => {
+                setDate(f.days[0].localDate);
+                select(null);
+              }}
             >
               Зараз
             </button>

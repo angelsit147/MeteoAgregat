@@ -12,7 +12,8 @@ interface User {
   temperatureUnit: Unit;
   displayName: string;
 }
-import { ApiError, request, csrf, errorMessage, clearCsrf, blockPrivateRequests } from './api';
+import { ApiError, request, csrf, clearCsrf, blockPrivateRequests } from './api';
+import { beginServiceOperation, serviceFailure } from './serviceFeedback';
 let pending = false,
   available = true;
 try {
@@ -117,6 +118,7 @@ async function refreshSettings() {
   if (!account.user || account.pendingLogout) return;
   const owner = account.user.userId,
     current = epoch;
+  const sequence = beginServiceOperation();
   try {
     const profile = await request<Profile>('/api/profile', { access: 'private' });
     if (current !== epoch || account.pendingLogout || account.user?.userId !== owner) return;
@@ -127,10 +129,15 @@ async function refreshSettings() {
     account.profile = profile;
     account.user.temperatureUnit = profile.temperatureUnit;
     window.dispatchEvent(new Event('accountchanged'));
+    window.dispatchEvent(
+      new CustomEvent('favoritesavailable', { detail: { scope: 'settings', sequence } }),
+    );
   } catch (error) {
     if (current === epoch)
       window.dispatchEvent(
-        new CustomEvent('favoritesunavailable', { detail: errorMessage(error) }),
+        new CustomEvent('favoritesunavailable', {
+          detail: serviceFailure('settings', sequence, error),
+        }),
       );
   }
 }
@@ -171,6 +178,7 @@ export async function refreshFavorites() {
   const owner = account.user.userId,
     current = epoch,
     sequence = ++favoriteSequence;
+  const feedbackSequence = beginServiceOperation();
   try {
     const values = await request<Place[]>('/api/favorites', {
       access: 'private',
@@ -185,11 +193,18 @@ export async function refreshFavorites() {
       return false;
     account.favorites = values;
     window.dispatchEvent(new Event('accountchanged'));
+    window.dispatchEvent(
+      new CustomEvent('favoritesavailable', {
+        detail: { scope: 'favorites', sequence: feedbackSequence },
+      }),
+    );
     return true;
   } catch (error) {
-    if (account.user?.userId === owner)
+    if (epoch === current && sequence === favoriteSequence && account.user?.userId === owner)
       window.dispatchEvent(
-        new CustomEvent('favoritesunavailable', { detail: errorMessage(error) }),
+        new CustomEvent('favoritesunavailable', {
+          detail: serviceFailure('favorites', feedbackSequence, error),
+        }),
       );
     return false;
   }
@@ -222,7 +237,7 @@ export function completeIdentityChange() {
 }
 channel?.addEventListener('message', (event) => {
   if (event.data?.type === 'settings') void refreshSettings();
-  if (event.data?.type === 'favorites') refreshFavorites();
+  if (event.data?.type === 'favorites') void refreshFavorites();
   if (event.data?.type === 'logout-pending') {
     pendingFlag(true);
     clearAccount('Вихід виконується в іншій вкладці.');
@@ -273,8 +288,8 @@ window.addEventListener('pagehide', () => {
   if (account.user) clearAccount();
 });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted && !account.pendingLogout) loadAccount();
+  if (event.persisted && !account.pendingLogout) void loadAccount();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') refreshFavorites();
+  if (document.visibilityState === 'visible') void refreshFavorites();
 });

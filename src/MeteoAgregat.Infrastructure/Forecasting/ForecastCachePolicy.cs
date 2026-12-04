@@ -7,7 +7,6 @@ namespace MeteoAgregat.Infrastructure.Forecasting;
 
 public sealed class ForecastCachePolicy(
     IOptions<ForecastCacheOptions> options,
-    TimeAligner aligner,
     WeatherNormalizer? normalizer = null
 )
 {
@@ -195,7 +194,7 @@ public sealed class ForecastCachePolicy(
             id is WeatherProviderId.OpenMeteo or WeatherProviderId.WeatherApi
             && packet.ProviderResults.Any(r => r.Provider == id && r.ForecastAvailable);
         var norm = normalizer ?? new WeatherNormalizer(new());
-        var math = new ConsensusCalculator(norm, new(), new(norm));
+        var math = new ConsensusCalculator(norm, new(norm));
         foreach (var pair in point.Metrics)
         {
             var metric = pair.Value;
@@ -248,8 +247,8 @@ public sealed class ForecastCachePolicy(
         return point.Precipitation is null || Source(point.Precipitation.Provider);
     }
 
-    private ForecastGrid Grid(ForecastPacket packet, LocationRef location, DateTimeOffset now) =>
-        aligner.CreateGrid(
+    private static ForecastGrid Grid(ForecastPacket packet, LocationRef location, DateTimeOffset now) =>
+        TimeAligner.CreateGrid(
             location with
             {
                 Location = location.Location with
@@ -264,7 +263,7 @@ public sealed class ForecastCachePolicy(
             Zone = packet.Range.Zone,
         };
 
-    public ForecastPacket? Project(
+    public static ForecastPacket? Project(
         StoredForecast stored,
         LocationRef location,
         DateTimeOffset now,

@@ -123,6 +123,8 @@ globalStyle('.weather-layout', {
   '@media': {
     [tokens.media.tablet]: {
       gridTemplateColumns: '1fr',
+      gridTemplateAreas: '"forecast" "sidebar" "credits"',
+      gridTemplateRows: 'auto',
     },
   },
 });

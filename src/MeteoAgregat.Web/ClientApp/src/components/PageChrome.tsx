@@ -27,15 +27,23 @@ export function Header({ home = false, accountLink }: { home?: boolean; accountL
 export function Footer() {
   return (
     <footer className="site-footer">
-      <span>MeteoAgregat · навчальний вебсервіс</span>
+      <span>MeteoAgregat · вебсервіс прогнозування погоди</span>
       <a href="/terms.html">Про сервіс та умови</a>
       <a href="/privacy.html">Політика приватності</a>
       <span>
-        Open-Meteo ·{' '}
-        <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">
-          OpenWeather
-        </a>{' '}
-        · MET Norway · WeatherAPI.com
+        {[
+          ['Open-Meteo', 'https://open-meteo.com/'],
+          ['OpenWeather', 'https://openweathermap.org/'],
+          ['MET Norway', 'https://www.met.no/'],
+          ['WeatherAPI.com', 'https://www.weatherapi.com/'],
+        ].map(([name, href], index) => (
+          <span key={href}>
+            {index > 0 && ' · '}
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {name}
+            </a>
+          </span>
+        ))}
       </span>
     </footer>
   );

@@ -34,7 +34,7 @@ globalStyle('.field', {
   minWidth: '0',
 });
 
-globalStyle('.field>label', {
+globalStyle('.field>label,.field>.field-label', {
   fontWeight: '600',
   fontSize: '.86rem',
 });

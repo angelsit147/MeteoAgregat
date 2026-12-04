@@ -12,6 +12,8 @@ const fields = [
 ] as const;
 
 export function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [policy, setPolicy] = useState<PasswordPolicy>();
   const [checks, setChecks] = useState<ReturnType<typeof passwordChecks>>([]);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -29,11 +31,12 @@ export function ChangePassword() {
     else setMatch(null);
   }
   useEffect(() => {
+    if (!open) return;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') feedback();
     }, 500);
     return () => clearInterval(timer);
-  }, [policy]);
+  }, [policy, open]);
   const sending = useRef(false);
   const active = useRef(false);
 
@@ -91,6 +94,7 @@ export function ChangePassword() {
       form.reset();
       setChecks(passwordChecks('', policy));
       setVisible({});
+      setMatch(null);
       setBusy(false);
       sending.current = false;
     }
@@ -98,53 +102,86 @@ export function ChangePassword() {
 
   return (
     <section className="card form-card" aria-labelledby="changePasswordTitle">
-      <h2 id="changePasswordTitle">Змінити пароль</h2>
-      <p className="muted small">Після зміни пароля потрібно увійти знову на всіх пристроях.</p>
-      <form ref={formRef} onInput={feedback} id="changePasswordForm" onSubmit={submit}>
-        {fields.map(([name, title]) => (
-          <FormField key={name} id={'change-' + name} label={title}>
-            <div className="password-field">
-              <input
-                id={'change-' + name}
-                name={name}
-                required
-                maxLength={128}
-                autoComplete={name === 'currentPassword' ? 'current-password' : 'new-password'}
-                type={visible[name] ? 'text' : 'password'}
-                aria-describedby={name === 'newPassword' ? 'changePasswordRules' : undefined}
-                onInput={
-                  name === 'newPassword'
-                    ? (e) => {
-                        if (policy) setChecks(passwordChecks(e.currentTarget.value, policy));
-                      }
-                    : undefined
-                }
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                aria-label={visible[name] ? 'Приховати пароль' : 'Показати пароль'}
-                aria-pressed={!!visible[name]}
-                onClick={() => setVisible((previous) => ({ ...previous, [name]: !previous[name] }))}
-              >
-                {visible[name] ? 'Сховати' : 'Показати'}
-              </button>
-            </div>
-            {name === 'newPassword' && (
-              <PasswordRequirements checks={checks} id="changePasswordRules" />
-            )}
-          </FormField>
-        ))}
-        <p className="password-match" role="status" hidden={match === null} data-matched={match}>
-          {match ? 'Паролі збігаються' : 'Паролі не збігаються'}
-        </p>
-        <p id="changePasswordMessage" className="notice error" role="status" hidden={!message}>
-          {message}
-        </p>
-        <button type="submit" className="button primary" disabled={!policy || busy}>
-          Зберегти новий пароль
+      <h2 id="changePasswordTitle">
+        <button
+          ref={toggle}
+          id="toggleChangePassword"
+          className="password-disclosure"
+          type="button"
+          aria-expanded={open}
+          aria-controls="changePasswordPanel"
+          disabled={busy}
+          onClick={() => {
+            formRef.current?.reset();
+            setVisible({});
+            setMatch(null);
+            setMessage('');
+            setChecks(policy ? passwordChecks('', policy) : []);
+            setOpen(!open);
+            toggle.current?.focus();
+          }}
+        >
+          Змінити пароль <span aria-hidden="true">{open ? '−' : '+'}</span>
         </button>
-      </form>
+      </h2>
+      <div id="changePasswordPanel" hidden={!open}>
+        <p className="muted small">Після зміни пароля потрібно увійти знову на всіх пристроях.</p>
+        <form
+          ref={formRef}
+          onInput={() => {
+            setMessage('');
+            feedback();
+          }}
+          id="changePasswordForm"
+          onSubmit={submit}
+        >
+          {fields.map(([name, title]) => (
+            <FormField key={name} id={'change-' + name} label={title}>
+              <div className="password-field">
+                <input
+                  id={'change-' + name}
+                  name={name}
+                  required
+                  maxLength={128}
+                  autoComplete={name === 'currentPassword' ? 'current-password' : 'new-password'}
+                  type={visible[name] ? 'text' : 'password'}
+                  aria-describedby={name === 'newPassword' ? 'changePasswordRules' : undefined}
+                  onInput={
+                    name === 'newPassword'
+                      ? (e) => {
+                          if (policy) setChecks(passwordChecks(e.currentTarget.value, policy));
+                        }
+                      : undefined
+                  }
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={visible[name] ? 'Приховати пароль' : 'Показати пароль'}
+                  aria-pressed={!!visible[name]}
+                  onClick={() =>
+                    setVisible((previous) => ({ ...previous, [name]: !previous[name] }))
+                  }
+                >
+                  {visible[name] ? 'Сховати' : 'Показати'}
+                </button>
+              </div>
+              {name === 'newPassword' && (
+                <PasswordRequirements checks={checks} id="changePasswordRules" />
+              )}
+            </FormField>
+          ))}
+          <p className="password-match" role="status" hidden={match === null} data-matched={match}>
+            {match ? 'Паролі збігаються' : 'Паролі не збігаються'}
+          </p>
+          <p id="changePasswordMessage" className="notice error" role="status" hidden={!message}>
+            {message}
+          </p>
+          <button type="submit" className="button primary" disabled={!policy || busy}>
+            Зберегти новий пароль
+          </button>
+        </form>
+      </div>
     </section>
   );
 }

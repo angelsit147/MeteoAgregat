@@ -4,11 +4,20 @@ import { tokens } from '../styles/tokens';
 globalStyle('.weather-layout', {
   display: 'grid',
   gridTemplateColumns: 'minmax(0,1fr) 290px',
+  gridTemplateAreas: '"forecast sidebar" "credits sidebar"',
+  gridTemplateRows: 'min-content 1fr',
   gap: tokens.space.pageInset,
   alignItems: 'start',
 });
 
 globalStyle('.forecast-column', {
+  gridArea: 'forecast',
+  minWidth: '0',
+});
+
+globalStyle('.weather-layout > .attribution', {
+  gridArea: 'credits',
+  alignSelf: 'start',
   minWidth: '0',
 });
 
@@ -345,6 +354,7 @@ globalStyle('.freshness .text-button', {
 });
 
 globalStyle('.sidebar', {
+  gridArea: 'sidebar',
   display: 'flex',
   flexDirection: 'column',
   gap: tokens.space.sectionGap,

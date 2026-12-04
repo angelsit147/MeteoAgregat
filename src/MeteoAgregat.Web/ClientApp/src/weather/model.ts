@@ -16,18 +16,22 @@ export const conditions: Record<string, string> = {
   Thunderstorm: 'Гроза',
   Unknown: 'Стан погоди невідомий',
 };
-export const temperature = (value: number | null, unit: Unit = 'C') =>
-  Number.isFinite(value)
-    ? `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(unit === 'F' ? (value! * 9) / 5 + 32 : value!)}°`
-    : '–';
+const temperatureFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
+export const temperature = (value: number | null, unit: Unit = 'C') => {
+  if (!Number.isFinite(value)) return '–';
+  const display = temperatureFormat.format(unit === 'F' ? (value! * 9) / 5 + 32 : value!);
+  return `${display === temperatureFormat.format(-0) ? temperatureFormat.format(0) : display}°`;
+};
 export const number = (value: number, suffix = '') =>
   Number.isFinite(value)
     ? `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(value)}${suffix}`
     : 'Дані відсутні';
-export function dateLabel(
-  value: string,
-  options: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' },
-) {
+const defaultDateOptions: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+};
+export function dateLabel(value: string, options: Intl.DateTimeFormatOptions = defaultDateOptions) {
   return new Intl.DateTimeFormat('uk-UA', { ...options, timeZone: 'UTC' }).format(
     new Date(value + 'T12:00:00Z'),
   );

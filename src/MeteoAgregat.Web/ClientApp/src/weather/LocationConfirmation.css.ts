@@ -13,5 +13,10 @@ globalStyle('.location-confirmation', {
     },
   },
 });
-globalStyle('.location-confirmation > .icon-button', { float: 'right' });
+globalStyle('.location-confirmation > .icon-button', {
+  float: 'right',
+  display: 'grid',
+  placeItems: 'center',
+  padding: '0',
+});
 globalStyle('.location-confirmation .form-actions', { flexWrap: 'wrap' });

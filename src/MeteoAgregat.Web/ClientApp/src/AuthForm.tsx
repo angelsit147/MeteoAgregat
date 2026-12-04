@@ -351,6 +351,20 @@ export function AuthForm({
         id="authForm"
         noValidate
         onSubmit={submit}
+        onInput={(event) => {
+          const input = event.target as HTMLInputElement;
+          if (!input.name) return;
+          setErrors((current) => {
+            const next = { ...current };
+            delete next[input.name];
+            if (/password/i.test(input.name)) delete next.confirmPassword;
+            return next;
+          });
+          if (!forgot && !retry && !sending.current) {
+            setMessage('');
+            setSuccess(false);
+          }
+        }}
         aria-busy={busy}
         hidden={invalid || invalidToken || done}
       >

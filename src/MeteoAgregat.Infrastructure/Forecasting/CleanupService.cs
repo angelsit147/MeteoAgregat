@@ -27,7 +27,8 @@ public sealed class CleanupService(
                 );
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token);
                 var deleted = await store.CleanupAsync(linked.Token);
-                logger.LogInformation("Forecast cache cleanup removed {Count} expired snapshots.", deleted);
+                if (logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Forecast cache cleanup removed {Count} expired snapshots.", deleted);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

@@ -38,7 +38,7 @@ public sealed class OpenMeteoGeocodingClient(
         var started = Stopwatch.GetTimestamp();
         var candidateCount = Math.Clamp(limit * 5, 30, 50);
         TimeSpan Remaining() => TimeSpan.FromSeconds(options.Value.TimeoutSeconds) - Stopwatch.GetElapsedTime(started);
-        var results = await Candidates(query, candidateCount, cancellationToken, Remaining());
+        var results = await Candidates(query, candidateCount, Remaining(), cancellationToken);
 
         var complete = true;
         if (
@@ -48,7 +48,7 @@ public sealed class OpenMeteoGeocodingClient(
         {
             try
             {
-                results.AddRange(await Candidates(alternative, candidateCount, cancellationToken, Remaining()));
+                results.AddRange(await Candidates(alternative, candidateCount, Remaining(), cancellationToken));
             }
             catch (LocationException) when (results.Any(x => UkrainianSearchText.MatchRank(x.Location.Name, query) < 4))
             {
@@ -72,8 +72,8 @@ public sealed class OpenMeteoGeocodingClient(
     private async Task<List<SearchCandidate>> Candidates(
         string query,
         int count,
-        CancellationToken token,
-        TimeSpan budget
+        TimeSpan budget,
+        CancellationToken token
     )
     {
         using var body = await DownloadAsync(
@@ -207,14 +207,16 @@ public sealed class OpenMeteoGeocodingClient(
         }
         finally
         {
-            logger.Log(
-                outcome == "client_canceled" ? LogLevel.Debug : LogLevel.Information,
-                "Geocoding {Provider} HTTP completed: {Outcome}, {DurationMs}ms; TraceId {TraceId}",
-                LocationService.Provider,
-                outcome,
-                Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-                Activity.Current?.Id
-            );
+            var level = outcome == "client_canceled" ? LogLevel.Debug : LogLevel.Information;
+            if (logger.IsEnabled(level))
+                logger.Log(
+                    level,
+                    "Geocoding {Provider} HTTP completed: {Outcome}, {DurationMs}ms; TraceId {TraceId}",
+                    LocationService.Provider,
+                    outcome,
+                    Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                    Activity.Current?.Id
+                );
         }
     }
 

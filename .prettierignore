@@ -1,0 +1,15 @@
+**/node_modules/**
+**/dist/**
+**/bin/**
+**/obj/**
+.local/**
+artifacts/**
+**/TestResults/**
+.git/**
+**/assets/react/**
+**/package-lock.json
+**/packages.lock.json
+**/Migrations/**
+docs/**
+AGENTS.md
+IMPLEMENTATION_PLAN.md

@@ -11,6 +11,44 @@ globalStyle('.geocoding-credit a', {
   color: '#526985',
 });
 
+globalStyle('.profile-email', {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: '.25rem .75rem',
+  border: '1px solid var(--border)',
+  borderRadius: '10px',
+  padding: '8px 12px',
+});
+globalStyle('#profileEmail', { overflowWrap: 'anywhere', userSelect: 'text', minWidth: '0' });
+globalStyle('.password-disclosure', {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  width: '100%',
+  minHeight: tokens.size.touchTarget,
+  padding: '0',
+  border: '0',
+  background: 'transparent',
+  color: 'inherit',
+  font: 'inherit',
+  textAlign: 'left',
+});
+globalStyle('#nameForm button[type=submit]:disabled,#settingsForm button[type=submit]:disabled', {
+  cursor: 'default',
+  opacity: '1',
+  background: tokens.color.border,
+  color: tokens.color.muted,
+  borderColor: tokens.color.border,
+  boxShadow: 'none',
+});
+
+globalStyle('#nameMessage > button,#settingsMessage > button', {
+  display: 'flex',
+  marginTop: tokens.space.controlGap,
+});
+
 globalStyle('.password-rules', {
   listStyle: 'none',
   padding: '0',
@@ -105,9 +143,24 @@ globalStyle('#nearestNow[aria-pressed=true]', {
   borderColor: 'color-mix(in srgb, var(--blue) 45%, var(--border))',
 });
 
-globalStyle('#nearestNow:hover', {
+globalStyle('#nearestNow:hover:not(:disabled)', {
   background: 'color-mix(in srgb, var(--blue) 15%, var(--nearest-background))',
   borderColor: 'var(--blue)',
+});
+
+globalStyle('#nearestNow:disabled', {
+  opacity: '1',
+  cursor: 'default',
+  background: tokens.color.border,
+  color: tokens.color.muted,
+  borderColor: tokens.color.border,
+  '@media': {
+    '(prefers-color-scheme: dark)': {
+      background: 'color-mix(in srgb, var(--nearest-background) 85%, white)',
+      color: 'color-mix(in srgb, var(--nearest-text) 75%, var(--nearest-background))',
+      borderColor: 'color-mix(in srgb, var(--nearest-background) 65%, white)',
+    },
+  },
 });
 
 globalStyle('#nearestNow:focus-visible', {
@@ -149,24 +202,23 @@ globalStyle('#condition', {
 });
 
 globalStyle('.geocoding-credit', {
-  display: 'flex',
-  justifyContent: 'flex-end',
-});
-
-globalStyle('.geocoding-credit', {
-  position: 'absolute',
-  top: '4px',
-  right: '6px',
-  margin: '0',
-  zIndex: '2',
+  margin: '4px 0',
 });
 
 globalStyle('.search-input', {
-  paddingRight: '104px',
+  paddingRight: '20px',
 });
 
 globalStyle('.search-widget:has(.search-input[aria-busy=true])::after', {
-  right: '60px',
+  boxSizing: 'border-box',
+  right: '56px',
+  '@media': {
+    [tokens.media.mobile]: { top: '18px' },
+  },
+});
+
+globalStyle('.search-input[aria-busy=true]::-webkit-search-cancel-button', {
+  marginLeft: '48px',
 });
 
 globalStyle('.temperature-value-row,.metric-value-row,.solar-value-row', {

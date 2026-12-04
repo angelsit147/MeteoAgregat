@@ -1,6 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { errorMessage, request } from './api';
-import { InfoPopover } from './InfoPopover';
 export interface Candidate {
   provider: string;
   externalId: string;
@@ -9,23 +8,20 @@ export interface Candidate {
   country?: string;
 }
 export interface SearchHandle {
-  clear(): void;
+  clear(expectedRevision?: number): void;
+  revision(): number;
   focus(): void;
 }
-const credits = [
-  ['Open-Meteo', 'https://open-meteo.com/en/docs/geocoding-api', 'API геокодування'],
-  ['GeoNames', 'https://www.geonames.org/', 'географічні дані'],
-  ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'ліцензія даних'],
-  ['Умови Open-Meteo', 'https://open-meteo.com/en/terms', 'умови використання API'],
-];
 export function LocationSearch({
   label,
   selected,
   ref,
+  onQueryChange,
 }: {
   label: string;
-  selected: (item: Candidate) => Promise<void>;
+  selected: (item: Candidate) => Promise<void | boolean>;
   ref: Ref<SearchHandle>;
+  onQueryChange?: () => void;
 }) {
   const id = useId(),
     field = useRef<HTMLInputElement>(null);
@@ -45,7 +41,8 @@ export function LocationSearch({
     controller.current?.abort();
   }
   useEffect(() => cancel, []);
-  function clear() {
+  function clear(expectedRevision?: number) {
+    if (expectedRevision !== undefined && expectedRevision !== generation.current) return;
     cancel();
     setQuery('');
     setItems([]);
@@ -54,8 +51,13 @@ export function LocationSearch({
     setBusy(false);
     setStatus('');
   }
-  useImperativeHandle(ref, () => ({ clear, focus: () => field.current?.focus() }));
+  useImperativeHandle(ref, () => ({
+    clear,
+    revision: () => generation.current,
+    focus: () => field.current?.focus(),
+  }));
   function update(text: string) {
+    onQueryChange?.();
     cancel();
     setQuery(text);
     setActive(-1);
@@ -116,14 +118,16 @@ export function LocationSearch({
     if (busy || !items[i]) return;
     const value = items[i];
     cancel();
-    setQuery(value.name);
     setItems([]);
     expand(false);
     setActive(-1);
     setStatus('');
     const current = generation.current;
     Promise.resolve()
-      .then(() => selected(value))
+      .then(() => (current === generation.current ? selected(value) : false))
+      .then((success) => {
+        if (success !== false) clear(current);
+      })
       .catch((e) => {
         if (current === generation.current) setStatus(errorMessage(e));
       });
@@ -151,7 +155,9 @@ export function LocationSearch({
         value={query}
         onInput={(e) => update(e.currentTarget.value)}
         onFocus={() => expand(!!items.length && !busy)}
-        onBlur={() => expand(false)}
+        onBlur={(e) => {
+          if (!e.relatedTarget?.closest('.search-results')) expand(false);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             cancel();
@@ -179,6 +185,10 @@ export function LocationSearch({
         role="listbox"
         hidden={!expanded}
         aria-busy={busy || undefined}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget) && e.relatedTarget !== field.current)
+            expand(false);
+        }}
       >
         {items.map((item, i) => (
           <li
@@ -197,23 +207,22 @@ export function LocationSearch({
             </span>
           </li>
         ))}
+        <li className="geocoding-credit" role="presentation">
+          Дані:{' '}
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
+            Open-Meteo
+          </a>
+          {' / '}
+          <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
+            GeoNames
+          </a>
+          {' · '}
+          <a href="/terms.html">Джерела й ліцензії</a>
+        </li>
       </ul>
       <p className="search-status" role="status" id={id + '-status'}>
         {status}
       </p>
-      <div className="geocoding-credit">
-        <InfoPopover title="Джерела пошуку" label="Джерела пошуку">
-          {credits.map(([name, href, description]) => (
-            <p key={name}>
-              <a href={href} target="_blank" rel="noopener noreferrer">
-                {name}
-              </a>{' '}
-              : {description}
-            </p>
-          ))}
-          <p>MeteoAgregat відбирає та впорядковує результати геокодування.</p>
-        </InfoPopover>
-      </div>
     </>
   );
 }

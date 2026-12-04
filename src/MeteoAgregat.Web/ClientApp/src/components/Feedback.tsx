@@ -20,7 +20,13 @@ export function StatusMessage({
   hidden?: boolean;
 }) {
   return (
-    <div id={id} className={'notice ' + kind} role="status" aria-live="polite" hidden={hidden}>
+    <div
+      id={id}
+      className={'notice ' + kind}
+      role={kind === 'error' ? 'alert' : 'status'}
+      aria-live={kind === 'error' ? 'assertive' : 'polite'}
+      hidden={hidden}
+    >
       {children}
     </div>
   );

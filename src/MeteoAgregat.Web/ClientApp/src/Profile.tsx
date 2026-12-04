@@ -1,5 +1,5 @@
 import { ChangePassword } from './ChangePassword';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   account,
   loadAccount,
@@ -11,20 +11,106 @@ import {
   announceSettings,
   type Profile as ProfileData,
 } from './session';
-import { request, errorMessage } from './api';
+import { ApiError, request, errorMessage } from './api';
+import {
+  beginServiceOperation,
+  serviceFailure,
+  clearsServiceFailure,
+  type ServiceFailure,
+  type ServiceRecovery,
+} from './serviceFeedback';
 import { locationName, locationDescription } from './weather/model';
-import { Search, type Candidate } from './Search';
+import { Search, type Candidate, type SearchHandle } from './Search';
 import type { Place, Unit } from './weather/types';
+import {
+  normalizedName,
+  validName,
+  nameChanged,
+  settingsChanged,
+  mergeSavedProfile,
+} from './profileDraft';
+
+type Section = 'name' | 'settings';
+type Notice = { text: string; kind: string };
+const emptyNotice: Notice = { text: '', kind: 'info' };
+
+function ProfileMessage({
+  id,
+  notice,
+  children,
+}: {
+  id: string;
+  notice: Notice;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      id={id}
+      className={'notice ' + notice.kind}
+      role={notice.kind === 'error' ? 'alert' : 'status'}
+      aria-live={notice.kind === 'error' ? 'assertive' : 'polite'}
+      hidden={!notice.text && !children}
+    >
+      {notice.text}
+      {children}
+    </div>
+  );
+}
 
 export function Profile() {
+  const backgroundFailure = useRef<ServiceFailure | undefined>(undefined);
+  const recoveredScopes = useRef<Record<string, number>>({});
   const [loading, setLoading] = useState(true),
     [, refresh] = useState(0),
     [msg, message] = useState(''),
     [kind, setKind] = useState('info'),
     [conflict, setConflict] = useState(false);
+  const [conflictSection, setConflictSection] = useState<Section | null>(null);
+  const [notes, setNotes] = useState<Record<Section, Notice>>({
+    name: emptyNotice,
+    settings: emptyNotice,
+  });
   const [draft, setDraft] = useState<ProfileData | null>(null),
+    [baseline, setBaseline] = useState<ProfileData | null>(null),
     [nameError, setNameError] = useState(''),
     [busy, setBusy] = useState('');
+  const draftRef = useRef(draft),
+    baselineRef = useRef(baseline),
+    sending = useRef(false),
+    search = useRef<SearchHandle>(null),
+    settingsRevision = useRef(0);
+  const [copyMessage, setCopyMessage] = useState('');
+  useEffect(() => {
+    const timers = (['name', 'settings'] as const).map((section) => {
+      const note = notes[section];
+      if (!note.text || note.kind !== 'success') return undefined;
+      return window.setTimeout(() => {
+        setNotes((current) =>
+          current[section] === note ? { ...current, [section]: emptyNotice } : current,
+        );
+      }, 5000);
+    });
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [notes]);
+  useEffect(() => {
+    if (copyMessage !== 'Скопійовано') return;
+    const timer = window.setTimeout(() => setCopyMessage(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [copyMessage]);
+  function updateDraft(value: ProfileData | null) {
+    draftRef.current = value;
+    setDraft(value);
+  }
+  function updateBaseline(value: ProfileData | null) {
+    baselineRef.current = value;
+    setBaseline(value);
+  }
+  function edit(value: Partial<ProfileData>) {
+    if (!draftRef.current) return;
+    updateDraft({ ...draftRef.current, ...value });
+    setNameError('');
+    feedback('', 'info', 'displayName' in value ? 'name' : 'settings');
+  }
   const dialog = useRef<HTMLDialogElement>(null),
     [deleting, setDeleting] = useState(false),
     [password, secret] = useState(''),
@@ -34,9 +120,13 @@ export function Profile() {
   const resolving = useRef<AbortController | null>(null),
     owner = account.user?.userId,
     privateReady = !!draft && owner === draft.userId && !account.pendingLogout;
-  function feedback(text: string, style = 'info') {
-    message(text);
-    setKind(style);
+  function feedback(text: string, style = 'info', section?: Section) {
+    if (section) setNotes((current) => ({ ...current, [section]: { text, kind: style } }));
+    else {
+      backgroundFailure.current = undefined;
+      message(text);
+      setKind(style);
+    }
   }
   function resetDelete() {
     secret('');
@@ -44,30 +134,75 @@ export function Profile() {
     show(false);
     deleteMessage('');
   }
+  async function removeFavorite(id: string) {
+    const sequence = beginServiceOperation();
+    try {
+      if (
+        (await setFavorite(id, false)) &&
+        clearsServiceFailure(backgroundFailure.current, { scope: 'favorite-write', sequence })
+      )
+        feedback('');
+    } catch (e) {
+      const failure = serviceFailure('favorite-write', sequence, e);
+      if (backgroundFailure.current && backgroundFailure.current.sequence > sequence) return;
+      feedback(failure.text, 'error');
+      backgroundFailure.current = failure;
+    }
+  }
   useEffect(() => {
     let mounted = true;
     const changed = (evt: Event) => {
       refresh((x) => x + 1);
       if (!account.user || account.pendingLogout) {
         resolving.current?.abort();
-        setDraft(null);
+        updateDraft(null);
+        updateBaseline(null);
+        setCopyMessage('');
         dialog.current?.close();
         resetDelete();
         setConflict(false);
         setNameError('');
-      } else
-        setDraft((prev) => (prev?.userId === account.profile?.userId ? prev : account.profile));
+        setNotes({ name: emptyNotice, settings: emptyNotice });
+        setConflictSection(null);
+      } else {
+        const previous = draftRef.current,
+          saved = baselineRef.current;
+        if (
+          !previous ||
+          previous.userId !== account.profile?.userId ||
+          (saved && !nameChanged(previous, saved) && !settingsChanged(previous, saved))
+        )
+          updateDraft(account.profile);
+        updateBaseline(account.profile);
+      }
       if ((evt as CustomEvent).detail) feedback((evt as CustomEvent).detail, 'warning');
     };
-    const failed = (evt: Event) => feedback((evt as CustomEvent).detail, 'warning');
+    const failed = (evt: Event) => {
+      const failure = (evt as CustomEvent<ServiceFailure>).detail;
+      if (failure.sequence <= (recoveredScopes.current[failure.scope] ?? 0)) return;
+      if (backgroundFailure.current && backgroundFailure.current.sequence > failure.sequence)
+        return;
+      feedback(failure.text, 'warning');
+      backgroundFailure.current = failure;
+    };
+    const available = (evt: Event) => {
+      const recovery = (evt as CustomEvent<ServiceRecovery>).detail;
+      recoveredScopes.current[recovery.scope] = Math.max(
+        recoveredScopes.current[recovery.scope] ?? 0,
+        recovery.sequence,
+      );
+      if (clearsServiceFailure(backgroundFailure.current, recovery)) feedback('');
+    };
     window.addEventListener('accountchanged', changed);
     window.addEventListener('favoritesunavailable', failed);
-    Promise.resolve().then(async () => {
+    window.addEventListener('favoritesavailable', available);
+    void Promise.resolve().then(async () => {
       if (!mounted) return;
       await loadAccount();
       if (mounted) {
         setLoading(false);
-        setDraft(account.profile);
+        updateDraft(account.profile);
+        updateBaseline(account.profile);
         if (!account.user && !account.pendingLogout)
           feedback('Щоб відкрити профіль, увійдіть до акаунта.');
       }
@@ -77,16 +212,19 @@ export function Profile() {
       resolving.current?.abort();
       window.removeEventListener('accountchanged', changed);
       window.removeEventListener('favoritesunavailable', failed);
+      window.removeEventListener('favoritesavailable', available);
     };
   }, []);
-  function fail(e: unknown) {
+  function fail(e: unknown, section?: Section) {
     const stale = (e as { status: number }).status === 409;
     setConflict(stale);
+    setConflictSection(stale ? (section ?? null) : null);
     feedback(
       stale
         ? 'Дані вже змінено в іншій сесії. Отримайте актуальний профіль і повторіть зміну. Ваш запит не перезаписав новішу версію.'
         : errorMessage(e),
       'error',
+      section,
     );
   }
   async function choose(v: Candidate) {
@@ -100,27 +238,39 @@ export function Profile() {
         body: { provider: v.provider, externalId: v.externalId },
       });
       if (!controller.signal.aborted && account.user?.userId === owner) {
-        setDraft((d) => d && { ...d, defaultLocation: place });
-        feedback('Місто вибрано. Натисніть «Зберегти налаштування», щоб застосувати його.');
+        ++settingsRevision.current;
+        edit({ defaultLocation: place });
+        if (place.locationId === baselineRef.current?.defaultLocation?.locationId) {
+          feedback('Це місто вже вибрано за замовчуванням.', 'info', 'settings');
+        } else
+          feedback(
+            'Місто вибрано. Натисніть «Зберегти налаштування», щоб застосувати його.',
+            'info',
+            'settings',
+          );
+        return true;
       }
+      return false;
     } catch (e) {
-      if (!controller.signal.aborted) fail(e);
+      if (!controller.signal.aborted) fail(e, 'settings');
+      return false;
     }
   }
-  async function save(which: 'name' | 'settings', city = draft?.defaultLocation) {
-    if (!privateReady || busy || !owner || !draft) return;
-    if (
-      which === 'name' &&
-      (!draft.displayName.trim() ||
-        draft.displayName.length > 80 ||
-        /[\u0000-\u001f]/.test(draft.displayName))
-    ) {
+  async function save(which: 'name' | 'settings') {
+    const sent = draftRef.current,
+      saved = baselineRef.current;
+    if (!privateReady || sending.current || !owner || !sent || !saved) return;
+    if (!(which === 'name' ? nameChanged(sent, saved) : settingsChanged(sent, saved))) return;
+    if (which === 'name' && !validName(sent.displayName)) {
       setNameError('Ім’я має містити від 1 до 80 символів.');
       document.getElementById('displayName')?.focus();
       return;
     }
+    sending.current = true;
+    const revision = settingsRevision.current;
     setBusy(which);
     setNameError('');
+    feedback('', 'info', which);
     try {
       const changed = await request<ProfileData>(
         which === 'name' ? '/api/profile' : '/api/profile/settings',
@@ -129,29 +279,57 @@ export function Profile() {
           access: 'private',
           body:
             which === 'name'
-              ? { displayName: draft.displayName.trim(), version: draft.version }
+              ? { displayName: normalizedName(sent.displayName), version: sent.version }
               : {
-                  temperatureUnit: draft.temperatureUnit,
-                  defaultLocationId: city?.locationId ?? null,
-                  version: draft.version,
+                  temperatureUnit: sent.temperatureUnit,
+                  defaultLocationId: sent.defaultLocation?.locationId ?? null,
+                  version: sent.version,
                 },
         },
       );
       if (account.user?.userId !== owner || changed.userId !== owner) return;
+      if (
+        account.profile?.version !== sent.version &&
+        account.profile?.version !== changed.version
+      ) {
+        setConflict(true);
+        setConflictSection(which);
+        feedback(
+          'Профіль змінився в іншій вкладці. Отримайте актуальні дані перед наступним збереженням.',
+          'warning',
+          which,
+        );
+        return;
+      }
       account.profile = changed;
       account.user.displayName = changed.displayName;
       account.user.temperatureUnit = changed.temperatureUnit;
       announceSettings();
-      setDraft(changed);
+      const latest = draftRef.current;
+      updateBaseline(changed);
+      updateDraft(latest ? mergeSavedProfile(latest, sent, changed, which) : changed);
       setConflict(false);
-      feedback(which === 'name' ? 'Ім’я збережено.' : 'Налаштування збережено.', 'success');
+      setConflictSection(null);
+      feedback(
+        (
+          which === 'name'
+            ? latest?.displayName === sent.displayName
+            : revision === settingsRevision.current
+        )
+          ? which === 'name'
+            ? 'Ім’я збережено.'
+            : 'Налаштування збережено.'
+          : '',
+        'success',
+        which,
+      );
     } catch (e) {
       if (account.user?.userId === owner) {
-        if (which === 'settings') setDraft(account.profile);
-        fail(e);
+        fail(e, which);
       }
     } finally {
       setBusy('');
+      sending.current = false;
     }
   }
   async function removeAccount(e: FormEvent) {
@@ -171,13 +349,42 @@ export function Profile() {
       completeIdentityChange();
       location.assign('/');
     } catch (err) {
-      deleteMessage(errorMessage(err));
+      deleteMessage(
+        err instanceof ApiError && err.code === 'invalid_credentials'
+          ? 'Неправильний поточний пароль.'
+          : errorMessage(err),
+      );
       secret('');
       show(false);
     } finally {
       setDeleting(false);
     }
   }
+  const reloadButton = (
+    <button
+      id="reloadProfile"
+      className="button secondary"
+      hidden={!conflict}
+      onClick={async () => {
+        const section = conflictSection ?? undefined;
+        await loadAccount();
+        updateDraft(account.profile);
+        updateBaseline(account.profile);
+        setConflict(false);
+        setConflictSection(null);
+        setNotes({ name: emptyNotice, settings: emptyNotice });
+        feedback(
+          account.user
+            ? 'Актуальні дані завантажено. Внесіть зміну ще раз.'
+            : 'Профіль недоступний.',
+          'info',
+          account.user ? section : undefined,
+        );
+      }}
+    >
+      Отримати актуальні дані
+    </button>
+  );
   return (
     <>
       <div className="page-intro">
@@ -215,23 +422,7 @@ export function Profile() {
           </>
         )}
       </div>
-      <button
-        id="reloadProfile"
-        className="button secondary"
-        hidden={!conflict}
-        onClick={async () => {
-          await loadAccount();
-          setDraft(account.profile);
-          setConflict(false);
-          feedback(
-            account.user
-              ? 'Актуальні дані завантажено. Внесіть зміну ще раз.'
-              : 'Профіль недоступний.',
-          );
-        }}
-      >
-        Отримати актуальні дані
-      </button>
+      {!conflictSection && reloadButton}
       <div id="profileLoading" className="notice" role="status" hidden={!loading}>
         Завантажуємо профіль…
       </div>
@@ -241,6 +432,9 @@ export function Profile() {
             <div className="profile-main">
               <section className="card form-card">
                 <h2>Особисті дані</h2>
+                <ProfileMessage id="nameMessage" notice={notes.name}>
+                  {conflictSection === 'name' && reloadButton}
+                </ProfileMessage>
                 <p className="muted small">
                   Ім’я можна змінити. Електронна пошта залишається незмінною.
                 </p>
@@ -265,25 +459,60 @@ export function Profile() {
                         aria-describedby="displayName-error"
                         aria-invalid={!!nameError || undefined}
                         value={draft.displayName}
-                        onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                        onChange={(e) => edit({ displayName: e.target.value })}
                       />
                     </div>
-                    <span className="field-error" id="displayName-error">
+                    <span className="field-error" id="displayName-error" role="alert">
                       {nameError}
                     </span>
                   </div>
                   <div className="field">
-                    <label htmlFor="profileEmail">Електронна пошта</label>
-                    <input id="profileEmail" type="email" readOnly value={draft.email} />
-                    <p className="field-help">Лише для читання</p>
+                    <span id="profileEmailLabel">Електронна пошта</span>
+                    <div className="profile-email" role="group" aria-labelledby="profileEmailLabel">
+                      <span id="profileEmail">{draft.email}</span>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={async () => {
+                          setCopyMessage('');
+                          try {
+                            if (!navigator.clipboard?.writeText) throw new Error();
+                            await navigator.clipboard.writeText(draft.email);
+                            if (account.user?.userId === owner) setCopyMessage('Скопійовано');
+                          } catch {
+                            if (account.user?.userId === owner)
+                              setCopyMessage(
+                                'Не вдалося скопіювати. Виділіть адресу та скопіюйте вручну.',
+                              );
+                          }
+                        }}
+                      >
+                        {copyMessage === 'Скопійовано' ? 'Скопійовано' : 'Копіювати'}
+                      </button>
+                    </div>
+                    <p className="field-help" role="status">
+                      {copyMessage}
+                    </p>
                   </div>
-                  <button type="submit" disabled={!!busy} className="button primary">
+                  <button
+                    type="submit"
+                    disabled={
+                      !!busy ||
+                      !baseline ||
+                      !nameChanged(draft, baseline) ||
+                      !validName(draft.displayName)
+                    }
+                    className="button primary"
+                  >
                     Зберегти ім’я
                   </button>
                 </form>
               </section>
               <section className="card form-card">
                 <h2>Налаштування прогнозу</h2>
+                <ProfileMessage id="settingsMessage" notice={notes.settings}>
+                  {conflictSection === 'settings' && reloadButton}
+                </ProfileMessage>
                 <form
                   id="settingsForm"
                   onSubmit={(e) => {
@@ -296,19 +525,17 @@ export function Profile() {
                     <select
                       id="temperatureUnit"
                       value={draft.temperatureUnit}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          temperatureUnit: e.target.value as Unit,
-                        })
-                      }
+                      onChange={(e) => {
+                        ++settingsRevision.current;
+                        edit({ temperatureUnit: e.target.value as Unit });
+                      }}
                     >
                       <option value="C">Цельсій · °C</option>
                       <option value="F">Фаренгейт · °F</option>
                     </select>
                   </div>
                   <div className="field">
-                    <label>Місто за замовчуванням</label>
+                    <span className="field-label">Місто за замовчуванням</span>
                     <p id="currentDefault" className="default-city">
                       {draft.defaultLocation
                         ? [
@@ -324,21 +551,36 @@ export function Profile() {
                       обраного.
                     </p>
                     <div id="defaultSearch" className="search-widget">
-                      <Search label="Пошук міста за замовчуванням" selected={choose} ref={null} />
+                      <Search
+                        label="Пошук міста за замовчуванням"
+                        selected={choose}
+                        ref={search}
+                        onQueryChange={() => {
+                          ++settingsRevision.current;
+                          resolving.current?.abort();
+                          feedback('', 'info', 'settings');
+                        }}
+                      />
                     </div>
                   </div>
                   <div className="form-actions">
-                    <button className="button primary" type="submit" disabled={!!busy}>
+                    <button
+                      className="button primary"
+                      type="submit"
+                      disabled={!!busy || !baseline || !settingsChanged(draft, baseline)}
+                    >
                       Зберегти налаштування
                     </button>
                     <button
                       id="clearDefault"
                       type="button"
                       className="text-button"
-                      disabled={!!busy}
+                      disabled={!!busy || !draft.defaultLocation}
                       onClick={() => {
                         resolving.current?.abort();
-                        void save('settings', null);
+                        search.current?.clear();
+                        ++settingsRevision.current;
+                        edit({ defaultLocation: null });
                       }}
                     >
                       Очистити місто
@@ -394,7 +636,7 @@ export function Profile() {
                       <button
                         className="icon-button"
                         aria-label={'Видалити ' + locationName(p) + ' з обраного'}
-                        onClick={() => setFavorite(p.locationId, false).catch(fail)}
+                        onClick={() => void removeFavorite(p.locationId)}
                       >
                         ×
                       </button>

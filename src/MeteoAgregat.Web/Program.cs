@@ -47,7 +47,7 @@ builder
 
 builder.Services.AddRateLimiter(options =>
 {
-    foreach (var name in new[] { "register", "login", "forgot", "reset", "activity", "delete", "change-password" })
+    foreach (var name in AccountSecurity.RateLimitPolicyNames)
     {
         options.AddPolicy("auth-" + name, context =>
             RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
@@ -164,7 +164,7 @@ if (builder.Configuration.GetValue<bool>("WeatherSmoke:Run"))
 {
     if (!app.Environment.IsDevelopment())
     {
-        Console.Error.WriteLine("WeatherSmoke дозволено тільки в Development.");
+        await Console.Error.WriteLineAsync("WeatherSmoke дозволено тільки в Development.");
         Environment.ExitCode = 2;
     }
     else
@@ -285,6 +285,4 @@ app.MapHealthChecks(
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
-app.Run();
-
-public partial class Program;
+await app.RunAsync();

@@ -2,9 +2,9 @@ using MeteoAgregat.Core.Locations;
 
 namespace MeteoAgregat.Core.Weather.Aggregation;
 
-public sealed class TimeAligner
+public static class TimeAligner
 {
-    public ForecastGrid CreateGrid(LocationRef location, IReadOnlyList<ProviderResult> results, DateTimeOffset now)
+    public static ForecastGrid CreateGrid(LocationRef location, IReadOnlyList<ProviderResult> results, DateTimeOffset now)
     {
         var candidates = new List<(string Id, string Source)>();
         if (IanaTimeZone.Validate(location.Location.TimeZoneId) is { } stored)

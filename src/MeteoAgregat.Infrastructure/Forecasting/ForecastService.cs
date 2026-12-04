@@ -46,10 +46,11 @@ public sealed class ForecastService(
             if (
                 cache.Value.Enabled
                 && await ReadAsync(key, pipeline.Token) is { } hit
-                && policy.Project(hit, location, clock.GetUtcNow()) is { } projection
+                && ForecastCachePolicy.Project(hit, location, clock.GetUtcNow()) is { } projection
             )
             {
-                logger.LogInformation("Forecast SQL cache hit; TraceId {TraceId}", Activity.Current?.Id);
+                if (logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Forecast SQL cache hit; TraceId {TraceId}", Activity.Current?.Id);
                 return projection with
                 {
                     CacheHit = true,
@@ -70,14 +71,14 @@ public sealed class ForecastService(
             var now = clock.GetUtcNow();
             if (packet.ExpiresAtUtc is { } expiry)
             {
-                var adapted = policy.Project(new(packet, expiry), location, now);
+                var adapted = ForecastCachePolicy.Project(new(packet, expiry), location, now);
                 if (adapted is null)
                     throw new ForecastException(ForecastError.Unavailable);
                 return adapted;
             }
 
             if (policy.Expiry(packet) is { } candidate)
-                return policy.Project(new(packet, candidate), location, now)
+                return ForecastCachePolicy.Project(new(packet, candidate), location, now)
                     ?? throw new ForecastException(ForecastError.Unavailable);
             return packet with
             {

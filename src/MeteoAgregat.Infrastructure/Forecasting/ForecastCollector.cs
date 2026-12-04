@@ -93,7 +93,7 @@ public sealed class ForecastCollector(
             var request = new WeatherRequest(location.Location.Coordinates);
             var collectionTick = clock.GetTimestamp();
             var tasks = sources
-                .Select(p => FetchAsync(p, request, collection.Token, cancellationToken, collectionTick, budget))
+                .Select(p => FetchAsync(p, request, collectionTick, budget, collection.Token, cancellationToken))
                 .ToArray();
             var all = Task.WhenAll(tasks);
             ProviderResult[] results;
@@ -103,7 +103,7 @@ public sealed class ForecastCollector(
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                collection.Cancel();
+                await collection.CancelAsync();
 
                 Observe(all);
                 results = new ProviderResult[sources.Length];
@@ -118,7 +118,7 @@ public sealed class ForecastCollector(
             }
             catch
             {
-                collection.Cancel();
+                await collection.CancelAsync();
                 Observe(all);
                 throw;
             }
@@ -130,13 +130,14 @@ public sealed class ForecastCollector(
                 throw new ForecastException(ForecastError.Unavailable);
             if (clock.GetElapsedTime(tick) >= total)
                 throw new ForecastException(ForecastError.Unavailable);
-            logger.LogInformation(
-                "Forecast {Status}; {PointCount} slots; {DurationMs} ms; TraceId {TraceId}",
-                packet.Status,
-                packet.Points.Count,
-                clock.GetElapsedTime(tick).TotalMilliseconds,
-                Activity.Current?.Id
-            );
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation(
+                    "Forecast {Status}; {PointCount} slots; {DurationMs} ms; TraceId {TraceId}",
+                    packet.Status,
+                    packet.Points.Count,
+                    clock.GetElapsedTime(tick).TotalMilliseconds,
+                    Activity.Current?.Id
+                );
             return packet;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -148,10 +149,10 @@ public sealed class ForecastCollector(
     private async Task<ProviderResult> FetchAsync(
         IWeatherProvider provider,
         WeatherRequest request,
-        CancellationToken token,
-        CancellationToken caller,
         long started,
-        TimeSpan budget
+        TimeSpan budget,
+        CancellationToken token,
+        CancellationToken caller
     )
     {
         try

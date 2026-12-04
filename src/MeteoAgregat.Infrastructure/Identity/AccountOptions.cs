@@ -7,8 +7,8 @@ public sealed class AccountOptions
     public string TermsVersion { get; set; } = "v2";
     public int IdleMinutes { get; set; } = 30;
     public int AbsoluteHours { get; set; } = 12;
-    public int RememberIdleHours { get; set; } = 168;
-    public int RememberAbsoluteDays { get; set; } = 14;
+    public int RememberIdleHours { get; set; } = 336;
+    public int RememberAbsoluteDays { get; set; } = 30;
     public int ChangePasswordPerMinute { get; set; } = 5;
     public int ResetMinutes { get; set; } = 30;
     public int LockoutAttempts { get; set; } = 5;

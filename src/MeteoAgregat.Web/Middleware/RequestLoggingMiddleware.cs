@@ -15,16 +15,18 @@ public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<Reque
         finally
         {
             var aborted = context.RequestAborted.IsCancellationRequested;
-            logger.Log(
-                aborted ? LogLevel.Debug : LogLevel.Information,
-                "HTTP {Method} {Endpoint} returned {StatusCode} in {ElapsedMs} ms; TraceId {TraceId}",
-                context.Request.Method,
-                (context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint)?.DisplayName
-                    ?? "unmatched",
-                aborted ? 499 : context.Response.StatusCode,
-                Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-                Activity.Current?.Id ?? context.TraceIdentifier
-            );
+            var level = aborted ? LogLevel.Debug : LogLevel.Information;
+            if (logger.IsEnabled(level))
+                logger.Log(
+                    level,
+                    "HTTP {Method} {Endpoint} returned {StatusCode} in {ElapsedMs} ms; TraceId {TraceId}",
+                    context.Request.Method,
+                    (context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint)?.DisplayName
+                        ?? "unmatched",
+                    aborted ? 499 : context.Response.StatusCode,
+                    Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                    Activity.Current?.Id ?? context.TraceIdentifier
+                );
         }
     }
 }

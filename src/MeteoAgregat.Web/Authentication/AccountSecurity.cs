@@ -17,6 +17,17 @@ namespace MeteoAgregat.Web.Authentication;
 
 public static class AccountSecurity
 {
+    internal static readonly string[] RateLimitPolicyNames =
+    [
+        "register",
+        "login",
+        "forgot",
+        "reset",
+        "activity",
+        "delete",
+        "change-password",
+    ];
+
     public const string CookieName = "__Host-MeteoAgregat.Auth";
 
     public static void Configure(WebApplicationBuilder builder)

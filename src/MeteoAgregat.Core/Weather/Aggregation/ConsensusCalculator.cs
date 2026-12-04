@@ -4,7 +4,6 @@ namespace MeteoAgregat.Core.Weather.Aggregation;
 
 public sealed class ConsensusCalculator(
     WeatherNormalizer normalizer,
-    TimeAligner aligner,
     WeatherConditionVoting voting
 )
 {
@@ -77,7 +76,7 @@ public sealed class ConsensusCalculator(
     {
         if (results.Select(r => r.Provider).Distinct().Count() != results.Count)
             throw new InvalidOperationException("Duplicate provider results.");
-        var grid = aligner.CreateGrid(location, results, aggregatedAt);
+        var grid = TimeAligner.CreateGrid(location, results, aggregatedAt);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(grid.Zone.Id);
         string? Exclusion(ProviderResult r) =>
             !r.IsSuccess ? "provider_failed"

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export function InfoPopover({
   title,
@@ -45,6 +45,15 @@ export function InfoPopover({
     pinned.current = false;
     setExpanded(false);
   }
+  function escape(e: KeyboardEvent<HTMLElement>) {
+    if (e.key === 'Escape' && expanded) {
+      e.preventDefault();
+      close();
+      restoring.current = true;
+      button.current?.focus({ preventScroll: true });
+      restoring.current = false;
+    }
+  }
   return (
     <div
       className="source-count"
@@ -63,15 +72,6 @@ export function InfoPopover({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget) && !pinned.current) close();
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && expanded) {
-          e.preventDefault();
-          close();
-          restoring.current = true;
-          button.current?.focus({ preventScroll: true });
-          restoring.current = false;
-        }
-      }}
     >
       <button
         type="button"
@@ -81,6 +81,7 @@ export function InfoPopover({
         aria-controls={id}
         aria-haspopup="dialog"
         aria-expanded={expanded}
+        onKeyDown={escape}
         onMouseEnter={open}
         onFocus={() => {
           if (!restoring.current) open();
@@ -102,6 +103,7 @@ export function InfoPopover({
         popover="auto"
         role="dialog"
         aria-label={title}
+        onKeyDown={escape}
         onMouseEnter={() => clearTimeout(timer.current)}
         onToggle={() => {
           const visible = !!dialog.current?.matches(':popover-open');

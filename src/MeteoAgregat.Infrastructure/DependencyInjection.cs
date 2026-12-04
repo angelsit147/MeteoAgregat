@@ -76,7 +76,6 @@ public static class DependencyInjection
                 "Некоректні часові бюджети Forecast."
             )
             .ValidateOnStart();
-        services.AddSingleton<TimeAligner>();
         services.AddSingleton<WeatherConditionVoting>();
         services.AddSingleton<ConsensusCalculator>();
         services

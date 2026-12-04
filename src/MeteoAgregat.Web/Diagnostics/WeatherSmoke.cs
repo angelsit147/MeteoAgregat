@@ -8,6 +8,13 @@ namespace MeteoAgregat.Web.Diagnostics;
 
 public static class WeatherSmoke
 {
+    private static readonly JsonSerializerOptions ReportJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     public static async Task<int> RunAsync(IServiceProvider services, IConfiguration configuration)
     {
         using var activity = new Activity("MeteoAgregat.WeatherSmoke").SetIdFormat(ActivityIdFormat.W3C).Start();
@@ -21,7 +28,7 @@ public static class WeatherSmoke
             .ToArray();
         if (providers.Length == 0)
         {
-            Console.Error.WriteLine("Оберіть All, OpenMeteo, OpenWeather, MetNorway або WeatherApi.");
+            await Console.Error.WriteLineAsync("Оберіть All, OpenMeteo, OpenWeather, MetNorway або WeatherApi.");
             return 2;
         }
 
@@ -38,7 +45,7 @@ public static class WeatherSmoke
         }
         catch (Exception exception) when (exception is LocationException or InvalidOperationException)
         {
-            Console.Error.WriteLine("Некоректні координати WeatherSmoke.");
+            await Console.Error.WriteLineAsync("Некоректні координати WeatherSmoke.");
             return 2;
         }
 
@@ -71,17 +78,7 @@ public static class WeatherSmoke
                     forecast = r.Forecast is null ? null : Summarize(r.Forecast, clock.GetUtcNow()),
                 }),
             };
-            Console.WriteLine(
-                JsonSerializer.Serialize(
-                    report,
-                    new JsonSerializerOptions
-                    {
-                        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                        WriteIndented = true,
-                        Converters = { new JsonStringEnumConverter() },
-                    }
-                )
-            );
+            Console.WriteLine(JsonSerializer.Serialize(report, ReportJsonOptions));
             return results.Any(r => r.Status == ProviderStatus.NotConfigured) ? 2
                 : results.All(r => r.IsSuccess) ? 0
                 : 1;
@@ -100,6 +97,8 @@ public static class WeatherSmoke
     private static object Summarize(NormalizedForecast forecast, DateTimeOffset now)
     {
         var points = forecast.Points;
+        var firstPoint = points.Count == 0 ? null : points[0];
+        var lastPoint = points.Count == 0 ? null : points[^1];
         return new
         {
             forecast.RequestedCoordinates,
@@ -110,8 +109,8 @@ public static class WeatherSmoke
             forecast.Capabilities,
             pointCount = points.Count,
             periodCount = forecast.Periods.Count,
-            firstAtUtc = points.FirstOrDefault()?.ValidAtUtc,
-            lastAtUtc = points.LastOrDefault()?.ValidAtUtc,
+            firstAtUtc = firstPoint?.ValidAtUtc,
+            lastAtUtc = lastPoint?.ValidAtUtc,
             futureHorizonHours = points.Count == 0 ? (double?)null : (points[^1].ValidAtUtc - now).TotalHours,
             stepCountsHours = points
                 .Skip(1)
@@ -126,8 +125,8 @@ public static class WeatherSmoke
                     m => m.ToString(),
                     m => points.GroupBy(p => p.Quality[m]).ToDictionary(g => g.Key.ToString(), g => g.Count())
                 ),
-            firstPoint = points.FirstOrDefault(),
-            lastPoint = points.LastOrDefault(),
+            firstPoint,
+            lastPoint,
             forecast.Warnings,
         };
     }

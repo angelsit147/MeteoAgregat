@@ -78,16 +78,18 @@ public sealed class WeatherProviderRunner(
         else if (deadline.IsCancellationRequested || clock.GetElapsedTime(budgetStarted) >= budget)
             result = ProviderResult.Fail(id, ProviderFailure.Timeout);
 
-        logger.Log(
-            result.IsSuccess ? LogLevel.Information : LogLevel.Warning,
-            "Weather {Provider}: {Status}/{Failure}, HTTP {HttpStatus}, {DurationMs}ms; TraceId {TraceId}",
-            id,
-            result.Status,
-            result.Failure,
-            result.HttpStatusCode,
-            Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-            Activity.Current?.Id
-        );
+        var level = result.IsSuccess ? LogLevel.Information : LogLevel.Warning;
+        if (logger.IsEnabled(level))
+            logger.Log(
+                level,
+                "Weather {Provider}: {Status}/{Failure}, HTTP {HttpStatus}, {DurationMs}ms; TraceId {TraceId}",
+                id,
+                result.Status,
+                result.Failure,
+                result.HttpStatusCode,
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                Activity.Current?.Id
+            );
         return result;
     }
 }

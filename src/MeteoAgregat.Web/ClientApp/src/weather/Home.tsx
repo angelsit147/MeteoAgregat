@@ -1,6 +1,13 @@
 import { Button, StatusMessage, LoadingState, ErrorState } from '../components/Feedback';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, request, errorMessage } from '../api';
+import {
+  beginServiceOperation,
+  serviceFailure,
+  clearsServiceFailure,
+  type ServiceFailure,
+  type ServiceRecovery,
+} from '../serviceFeedback';
 import { guid, loginLink } from '../navigation';
 import { account, loadAccount, setFavorite, saveUnit, favoriteHeading } from '../session';
 import {
@@ -21,7 +28,14 @@ import {
   type LocationLabel,
   type LocationProposal,
 } from './LocationConfirmation';
-type State = { title: string; message: string; busy?: boolean; retry?: boolean; search?: boolean };
+type State = {
+  title: string;
+  message: string;
+  busy?: boolean;
+  retry?: boolean;
+  search?: boolean;
+  network?: boolean;
+};
 type Packet = { forecast: Forecast; received: number; expires: number; accuracy?: number | null };
 export function Home() {
   const [proposal, propose] = useState<LocationProposal | null>(null);
@@ -30,17 +44,61 @@ export function Home() {
   const geoPending = useRef(false);
   const [packet, show] = useState<Packet | null>(null),
     [state, setState] = useState<State | null>(null);
-  const [feedback, notify] = useState({ text: '', kind: 'info' }),
+  const [feedback, notify] = useState<{
+      text: string;
+      kind: string;
+      transient: boolean;
+      service?: ServiceFailure;
+    }>({ text: '', kind: 'info', transient: false }),
     [geoBusy, setGeoBusy] = useState(false),
     [saving, save] = useState(false);
   const [, refreshView] = useState(0);
   const rerender = () => refreshView((v) => v + 1),
-    notice = (text: string, kind = 'info') => notify({ text, kind });
+    notice = (text: string, kind = 'info', transient = false) => notify({ text, kind, transient });
+  useEffect(() => {
+    if (!feedback.text || !feedback.transient) return;
+    const timer = window.setTimeout(
+      () =>
+        notify((current) =>
+          current === feedback ? { text: '', kind: 'info', transient: false } : current,
+        ),
+      5000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+  const [storageWarning, setStorageWarning] = useState(storageFallback()),
+    [isOffline, setOffline] = useState(!navigator.onLine);
   const search = useRef<SearchHandle>(null),
     operation = useRef<AbortController | null>(null),
     geoId = useRef(0),
     manual = useRef(false),
     last = useRef<Place | null>(null);
+  const recovered = useRef(0),
+    recoveredScopes = useRef<Record<string, number>>({});
+  function showFailure(failure: ServiceFailure) {
+    if (
+      failure.sequence <= (recoveredScopes.current[failure.scope] ?? 0) ||
+      (failure.network && failure.sequence <= recovered.current)
+    )
+      return;
+    notify((current) =>
+      current.service && current.service.sequence > failure.sequence
+        ? current
+        : { text: failure.text, kind: 'warning', transient: false, service: failure },
+    );
+  }
+  function recover(recovery: ServiceRecovery, server = false) {
+    recoveredScopes.current[recovery.scope] = Math.max(
+      recoveredScopes.current[recovery.scope] ?? 0,
+      recovery.sequence,
+    );
+    if (server) recovered.current = Math.max(recovered.current, recovery.sequence);
+    notify((current) =>
+      clearsServiceFailure(current.service, recovery, server)
+        ? { text: '', kind: 'info', transient: false }
+        : current,
+    );
+  }
   const unit = account.profile?.temperatureUnit || guestUnit(),
     items = historyLocations(),
     f = packet?.forecast;
@@ -51,6 +109,7 @@ export function Home() {
     setGeoBusy(busy);
   }
   function start() {
+    notify((current) => (current.service ? current : { text: '', kind: 'info', transient: false }));
     previewRequest.current?.abort();
     proposalRef.current = null;
     propose(null);
@@ -64,6 +123,7 @@ export function Home() {
     return c;
   }
   async function fetchLocation(place: Place, c: AbortController, accuracy?: number | null) {
+    const sequence = beginServiceOperation();
     last.current = place;
     setState({
       title: 'Збираємо прогноз…',
@@ -87,6 +147,7 @@ export function Home() {
       history.replaceState(null, '', '/' + url.search);
       setState(null);
       show({ forecast, received, expires, accuracy });
+      recover({ scope: 'forecast', sequence }, true);
     } catch (e) {
       if (!c.signal.aborted)
         setState(
@@ -96,12 +157,18 @@ export function Home() {
                 message: 'Виберіть інше місто в пошуку.',
                 search: true,
               }
-            : { title: 'Прогноз тимчасово недоступний', message: errorMessage(e), retry: true },
+            : {
+                title: 'Прогноз тимчасово недоступний',
+                message: errorMessage(e),
+                retry: true,
+                network: serviceFailure('forecast', sequence, e).network,
+              },
         );
     }
   }
   function open(place: Place) {
     if (guid(place?.locationId)) {
+      search.current?.clear();
       if (geoBusy) notice('');
       void fetchLocation(place, start());
     }
@@ -110,6 +177,7 @@ export function Home() {
     body: { lat: number; lon: number } | Pick<Candidate, 'provider' | 'externalId'>,
     accuracy?: number | null,
   ) {
+    const queryRevision = search.current?.revision();
     if (geoBusy) notice('');
     const c = start();
     setState({
@@ -123,13 +191,16 @@ export function Home() {
         body,
         signal: c.signal,
       });
-      if (c.signal.aborted) return;
+      if (c.signal.aborted) return false;
       if (!guid(place?.locationId))
         throw new Error('Сервер повернув некоректний ідентифікатор локації.');
+      search.current?.clear(queryRevision);
       await fetchLocation(place, c, accuracy);
+      return true;
     } catch (e) {
       if (!c.signal.aborted)
         setState({ title: 'Не вдалося відкрити локацію', message: errorMessage(e) });
+      return false;
     }
   }
   function locate() {
@@ -155,7 +226,11 @@ export function Home() {
           latitude: lat,
           longitude: lon,
           accuracy,
-        } = position?.coords ?? { latitude: NaN, longitude: NaN, accuracy: NaN };
+        } = position?.coords ?? {
+          latitude: Number.NaN,
+          longitude: Number.NaN,
+          accuracy: Number.NaN,
+        };
         if (
           !Number.isFinite(lat) ||
           !Number.isFinite(lon) ||
@@ -223,7 +298,6 @@ export function Home() {
     if (!accepted) return;
     proposalRef.current = null;
     propose(null);
-    search.current?.clear();
     void resolve({ lat: accepted.lat, lon: accepted.lon }, accepted.accuracy);
   }
   useEffect(() => {
@@ -232,19 +306,22 @@ export function Home() {
       rerender();
       if ((e as CustomEvent).detail) notice((e as CustomEvent).detail, 'warning');
     };
-    const failed = (e: Event) => notice((e as CustomEvent).detail, 'warning');
-    const storage = () =>
-      notice(
-        'Сховище браузера недоступне. Історія й гостьові одиниці працюватимуть у пам’яті цієї сторінки.',
-        'warning',
-      );
-    const offline = () => notice('Ви не в мережі. Новий прогноз зараз недоступний.', 'warning');
+    const failed = (e: Event) => {
+      const failure = (e as CustomEvent<ServiceFailure>).detail;
+      showFailure(failure);
+    };
+    const available = (e: Event) => recover((e as CustomEvent<ServiceRecovery>).detail);
+    const storage = () => setStorageWarning(true);
+    const offline = () => setOffline(true);
+    const online = () => setOffline(false);
     window.addEventListener('accountchanged', changed);
     window.addEventListener('favoritesunavailable', failed);
+    window.addEventListener('favoritesavailable', available);
     window.addEventListener('storageunavailable', storage);
     window.addEventListener('offline', offline);
+    window.addEventListener('online', online);
     if (storageFallback()) storage();
-    Promise.resolve().then(async () => {
+    void Promise.resolve().then(async () => {
       if (!mounted) return;
       await loadAccount();
       if (!mounted || manual.current) return;
@@ -270,8 +347,10 @@ export function Home() {
       ++geoId.current;
       window.removeEventListener('accountchanged', changed);
       window.removeEventListener('favoritesunavailable', failed);
+      window.removeEventListener('favoritesavailable', available);
       window.removeEventListener('storageunavailable', storage);
       window.removeEventListener('offline', offline);
+      window.removeEventListener('online', online);
     };
   }, []);
   async function favorite() {
@@ -281,30 +360,42 @@ export function Home() {
       return;
     }
     save(true);
+    notice('');
+    const current = operation.current;
     try {
       if (await setFavorite(f.location.locationId, !saved, f.location))
-        notice(saved ? 'Місто видалено з обраного.' : 'Місто додано в обране.');
+        if (current === operation.current)
+          notice(saved ? 'Місто видалено з обраного.' : 'Місто додано в обране.', 'info', true);
     } catch (e) {
-      notice(errorMessage(e), 'error');
+      if (current === operation.current) notice(errorMessage(e), 'error');
     } finally {
       save(false);
     }
   }
   async function changeUnit(next: Unit) {
     if (next === unit) return;
+    const sequence = beginServiceOperation();
     try {
       if (account.user) await saveUnit(next);
       else {
         saveGuestUnit(next);
         rerender();
       }
+      recover({ scope: 'unit-write', sequence });
     } catch (e) {
-      notice(
-        (e as { status: number }).status === 409
-          ? 'Налаштування змінено в іншій сесії. Відкрийте профіль і завантажте актуальні дані.'
-          : errorMessage(e),
-        'error',
-      );
+      const failure = serviceFailure('unit-write', sequence, e);
+      if ((e as { status: number }).status === 409)
+        failure.text =
+          'Налаштування змінено в іншій сесії. Відкрийте профіль і завантажте актуальні дані.';
+      showFailure(failure);
+    }
+  }
+  async function removeFavorite(id: string) {
+    const sequence = beginServiceOperation();
+    try {
+      if (await setFavorite(id, false)) recover({ scope: 'favorite-write', sequence });
+    } catch (e) {
+      showFailure(serviceFailure('favorite-write', sequence, e));
     }
   }
   const placeButton = (p: Place) => (
@@ -315,7 +406,22 @@ export function Home() {
   );
   return (
     <>
-      <StatusMessage id="notice" kind={feedback.kind} hidden={!feedback.text}>
+      <StatusMessage id="storageNotice" kind="warning" hidden={!storageWarning}>
+        Сховище браузера недоступне. Історія й гостьові одиниці працюватимуть у пам’яті цієї
+        сторінки.
+      </StatusMessage>
+      <StatusMessage
+        id="offlineNotice"
+        kind="warning"
+        hidden={!isOffline || (!packet && !!state?.network)}
+      >
+        Ви не в мережі. Новий прогноз зараз недоступний.
+      </StatusMessage>
+      <StatusMessage
+        id="notice"
+        kind={feedback.kind}
+        hidden={!feedback.text || (!packet && !!state?.network && !!feedback.service?.network)}
+      >
         {feedback.text}
       </StatusMessage>
       <section className="search-panel" aria-label="Вибір локації">
@@ -323,6 +429,15 @@ export function Home() {
           <Search
             label="Пошук населеного пункту"
             ref={search}
+            onQueryChange={() => {
+              notice('');
+              manual.current = true;
+              ++geoId.current;
+              previewRequest.current?.abort();
+              proposalRef.current = null;
+              propose(null);
+              geo(false);
+            }}
             selected={(v) => resolve({ provider: v.provider, externalId: v.externalId })}
           />
         </div>
@@ -411,7 +526,6 @@ export function Home() {
                     });
                   }}
                 />
-                <Credits />
               </>
             )}
           </section>
@@ -426,7 +540,7 @@ export function Home() {
                 disabled={!items.length}
                 onClick={() => {
                   clearHistory();
-                  notice('Історію очищено.');
+                  notice('Історію очищено.', 'info', true);
                 }}
               >
                 Очистити
@@ -470,11 +584,7 @@ export function Home() {
                     <button
                       className="icon-button small"
                       aria-label={'Видалити ' + locationName(p) + ' з обраного'}
-                      onClick={() =>
-                        setFavorite(p.locationId, false).catch((e) =>
-                          notice(errorMessage(e), 'error'),
-                        )
-                      }
+                      onClick={() => void removeFavorite(p.locationId)}
                     >
                       ×
                     </button>
@@ -486,6 +596,7 @@ export function Home() {
             </div>
           </section>
         </aside>
+        {packet && <Credits />}
       </div>
     </>
   );
