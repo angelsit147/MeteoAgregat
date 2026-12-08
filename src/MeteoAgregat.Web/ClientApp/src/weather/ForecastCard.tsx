@@ -26,6 +26,7 @@ interface Props {
   favoriteBusy: boolean;
   favorite: () => void;
 }
+// Шкала часу відображає доступні слоти та підтримує вибір точки з клавіатури.
 export function ForecastTimeline({
   rows,
   chosen,
@@ -114,6 +115,7 @@ export function ForecastTimeline({
     </div>
   );
 }
+// Картка поєднує вибір доби й часу, метадані актуальності та детальні показники.
 export function WeatherCard({
   forecast: f,
   received,
@@ -131,6 +133,7 @@ export function WeatherCard({
   const [date, setDate] = useState(f.days[0].localDate),
     [selected, select] = useState<number | null>(null),
     [, tick] = useState(0);
+  // Поточний час відраховується від серверної мітки за монотонним годинником браузера.
   const now = Date.parse(f.servedAtUtc) + performance.now() - received,
     rows = slots(f, date, now),
     zone = f.location.timeZoneId;
@@ -145,6 +148,7 @@ export function WeatherCard({
   const p = chosen?.available ? chosen.point : undefined,
     past = !!chosen?.isPast;
   useEffect(() => {
+    // Перемикання найближчої точки й завершення актуальності плануються без нового запиту.
     const future = rows.filter((r) => r.at >= now).map((r) => r.at + 1),
       valid = rows.filter((r) => r.available);
     if (auto)
@@ -170,6 +174,7 @@ export function WeatherCard({
     return () => clearTimeout(timer);
   });
   useEffect(() => {
+    // Повернення до вкладки повторно перевіряє місцеву дату й строк актуальності.
     const synchronize = () => {
       if (document.visibilityState !== 'visible') return;
       const current = Date.parse(f.servedAtUtc) + performance.now() - received;

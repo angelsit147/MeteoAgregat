@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Координатор об’єднує оновлення одного ключа та обмежує кількість активних ключів.
 public sealed class ForecastRefreshCoordinator(
     TimeProvider clock,
     IOptions<ForecastCacheOptions> options,
@@ -50,6 +51,7 @@ public sealed class ForecastRefreshCoordinator(
         {
             if (stopping || lifetime.ApplicationStopping.IsCancellationRequested || budget <= TimeSpan.Zero)
                 throw new ForecastException(ForecastError.Unavailable);
+            // Для одного ключа створюється лише одна активна задача оновлення в цьому процесі.
             if (!active.TryGetValue(key, out shared!))
             {
                 var now = clock.GetUtcNow();
@@ -76,6 +78,7 @@ public sealed class ForecastRefreshCoordinator(
             }
         }
 
+        // Скасування окремого очікування не скасовує спільне оновлення.
         return shared.WaitAsync(waiter);
     }
 
@@ -142,6 +145,7 @@ public sealed class ForecastRefreshCoordinator(
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    // Коротка пауза після невдачі обмежує повторні оновлення того самого ключа.
     private void RecordFailure(string key)
     {
         if (failures.Count >= options.Value.MaxConcurrentRefreshKeys * 4)
@@ -149,6 +153,7 @@ public sealed class ForecastRefreshCoordinator(
         failures[key] = clock.GetUtcNow().AddSeconds(options.Value.FailureBackoffSeconds);
     }
 
+    // Зупинка застосунку скасовує спільні оновлення та очікує завершення їхньої роботи.
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         Task[] pending;

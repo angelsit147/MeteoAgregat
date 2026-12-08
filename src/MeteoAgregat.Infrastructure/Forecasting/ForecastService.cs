@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Сервіс прогнозу поєднує читання кешу зі спільним оновленням для відсутнього пакета.
 public sealed class ForecastService(
     IConfirmedLocationReader locations,
     IForecastStore store,
@@ -42,6 +43,7 @@ public sealed class ForecastService(
 
             if (location is null)
                 throw new ForecastException(ForecastError.NotFound);
+            // Збережений пакет перевіряється та проєктується на поточний час перед видачею.
             var key = keys.Create(location.Location.Coordinates, location.Location.TimeZoneId, clock.GetUtcNow());
             if (
                 cache.Value.Enabled
@@ -62,6 +64,7 @@ public sealed class ForecastService(
             var remaining = total - clock.GetElapsedTime(started);
 
             var scopeFactory = scopes;
+            // Одночасні запити одного ключа очікують спільне оновлення прогнозу.
             var packet = await coordinator.RunAsync(
                 key.Value,
                 ct => RefreshAsync(scopeFactory, locationId, key, remaining, ct),
@@ -99,6 +102,7 @@ public sealed class ForecastService(
         CancellationToken token
     )
     {
+        // Оновлення має власну область залежностей, незалежну від першого HTTP-запиту.
         await using var scope = scopes.CreateAsyncScope();
         var fresh = scope.ServiceProvider.GetRequiredService<RefreshOperation>();
         return await fresh.ExecuteAsync(locationId, key, budget, token);
@@ -125,6 +129,7 @@ public sealed class ForecastService(
         }
     }
 
+    // Після скасування очікування помилка незавершеної задачі залишається спостережуваною.
     internal static async Task<T> ObserveWait<T>(Task<T> task, CancellationToken token)
     {
         try
@@ -147,6 +152,7 @@ public sealed class ForecastService(
     }
 }
 
+// Окрема операція оновлення виконує повторне читання, збір і збереження в межах бюджету.
 public sealed class RefreshOperation(
     ForecastCollector collector,
     IForecastStore store,
@@ -173,6 +179,7 @@ public sealed class RefreshOperation(
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, read.Token);
             try
             {
+                // Повторне читання враховує пакет, збережений перед початком спільного оновлення.
                 if (await ForecastService.ObserveWait(store.ReadAsync(key, linked.Token), linked.Token) is { } hit)
                     return hit.Packet with
                     {
@@ -227,6 +234,7 @@ public sealed class RefreshOperation(
             };
         return packet with
         {
+            // Невдале збереження не підміняє новий прогноз застарілим пакетом.
             Warnings = packet.Warnings.Append("forecast_cache_unavailable").Distinct().ToArray()
         };
     }

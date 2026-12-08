@@ -5,6 +5,7 @@ using MeteoAgregat.Core.Weather;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Час сходу й заходу Сонця узгоджується з місцевою датою без числової агрегації.
 internal static class SolarMapping
 {
     public static SolarDay[] OpenMeteo(OpenMeteoPayload dto, Coordinates coordinates)
@@ -79,6 +80,7 @@ internal static class SolarMapping
                 return null;
             var local = date.ToDateTime(time, DateTimeKind.Unspecified);
 
+            // Неоднозначний або відсутній місцевий час астрономічної події не домислюється.
             if (zone.IsInvalidTime(local) || zone.IsAmbiguousTime(local))
                 return null;
             return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();

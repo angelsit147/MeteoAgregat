@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Адаптер WeatherAPI отримує прогноз на налаштовану кількість календарних дат.
 public sealed class WeatherApiProvider(
     HttpClient client,
     WeatherHttp http,
@@ -16,6 +17,7 @@ public sealed class WeatherApiProvider(
 
     public ProviderCapabilities Capabilities => WeatherCapabilities.ForWeatherApi(options.Value.ForecastDays);
 
+    // Відповідь проходить класифікацію помилок WeatherAPI та нормалізацію показників.
     public Task<ProviderResult> GetForecastAsync(WeatherRequest request, CancellationToken cancellationToken) =>
         runner.RunAsync(
             Id,

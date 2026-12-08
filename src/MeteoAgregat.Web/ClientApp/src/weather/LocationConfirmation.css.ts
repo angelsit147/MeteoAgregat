@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { tokens } from '../styles/tokens';
 
+// Обмеження висоти та прокручування зберігають доступ до дій за довгого тексту й масштабу.
 globalStyle('.location-confirmation', {
   margin: 'auto',
   maxHeight: 'calc(100% - 32px)',

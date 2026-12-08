@@ -6,6 +6,7 @@ using MeteoAgregat.Core.Weather;
 
 namespace MeteoAgregat.Web.Diagnostics;
 
+// Окремий діагностичний режим формує звіт про вибрані адаптери без запуску вебінтерфейсу.
 public static class WeatherSmoke
 {
     private static readonly JsonSerializerOptions ReportJsonOptions = new()
@@ -89,6 +90,7 @@ public static class WeatherSmoke
         }
     }
 
+    // Повнота перевірки потребує по одній успішній відповіді кожного з чотирьох джерел.
     public static bool IsLiveAcceptanceComplete(IReadOnlyList<ProviderResult> results) =>
         results.Select(r => r.Provider).ToHashSet().SetEquals(Enum.GetValues<WeatherProviderId>())
         && results.Select(r => r.Provider).Distinct().Count() == results.Count

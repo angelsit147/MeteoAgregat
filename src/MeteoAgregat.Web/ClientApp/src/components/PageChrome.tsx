@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+// Спільна навігація враховує головну сторінку та переданий стан облікового запису.
 export function Header({ home = false, accountLink }: { home?: boolean; accountLink?: ReactNode }) {
   return (
     <header className="site-header">
@@ -24,6 +25,7 @@ export function Header({ home = false, accountLink }: { home?: boolean; accountL
   );
 }
 
+// Спільний футер надає доступ до умов, приватності та офіційних сторінок джерел.
 export function Footer() {
   return (
     <footer className="site-footer">

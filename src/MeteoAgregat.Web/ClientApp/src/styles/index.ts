@@ -1,3 +1,4 @@
+// Порядок підключення стилів визначає каскад базових, адаптивних і уточнювальних правил.
 import '../styles/base.css';
 import '../components/PageChrome.css';
 import '../Search.css';

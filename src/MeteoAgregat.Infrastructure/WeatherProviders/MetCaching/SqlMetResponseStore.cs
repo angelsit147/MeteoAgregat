@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders.MetCaching;
 
+// SQL-сховище зберігає HTTP-стан MET між запусками та контролює місткість записів.
 public sealed class SqlMetResponseStore(
     IServiceScopeFactory scopes,
     TimeProvider clock,
@@ -44,6 +45,7 @@ public sealed class SqlMetResponseStore(
                 );
                 var cutoff = now.AddDays(-options.Value.InactiveDays);
                 var requestCutoff = now.AddMinutes(-options.Value.MinimumRequestIntervalMinutes);
+                // Очищення не видаляє записи з незавершеним запитом або чинним обмеженням повтору.
                 var unused = await owned
                     .Where(x =>
                         !x.RequestPending
@@ -60,6 +62,7 @@ public sealed class SqlMetResponseStore(
                     await owned.Where(x => unused.Contains(x.Id)).ExecuteDeleteAsync(cancellationToken);
                 if (await owned.CountAsync(cancellationToken) >= options.Value.MaxEntries)
                 {
+                    // За заповненої місткості кандидат на витіснення має бути вже неактуальним.
                     var evict = await owned
                         .Where(x =>
                             !x.RequestPending

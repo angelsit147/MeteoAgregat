@@ -2,6 +2,7 @@ using MeteoAgregat.Core.Locations;
 
 namespace MeteoAgregat.Core.Weather.Aggregation;
 
+// Агрегатор формує узгоджений прогноз із нормалізованих даних без зовнішніх операцій.
 public sealed class ConsensusCalculator(
     WeatherNormalizer normalizer,
     WeatherConditionVoting voting
@@ -20,6 +21,7 @@ public sealed class ConsensusCalculator(
         }
     );
 
+    // Медіана обчислюється з придатних внесків з урахуванням повторів одного джерела.
     public ScalarConsensus CalculateMetric(WeatherMetric metric, IEnumerable<MetricInput> inputs)
     {
         if (!ScalarMetrics.Contains(metric))
@@ -52,8 +54,10 @@ public sealed class ConsensusCalculator(
             );
         }
 
+        // До медіани входять лише прийняті значення з незалежним обліком джерел.
         var eligible = contributions.Where(x => x.Accepted).ToArray();
         var sorted = eligible.Select(x => x.Value!.Value).Order().ToArray();
+        // Для парної кількості значень медіаною є середнє двох центральних елементів.
         double? median =
             sorted.Length == 0 ? null
             : sorted.Length % 2 == 1 ? sorted[sorted.Length / 2]
@@ -67,6 +71,7 @@ public sealed class ConsensusCalculator(
         );
     }
 
+    // Для спільної сітки формуються числові показники, погодні категорії та добові зведення.
     public ForecastPacket Calculate(
         LocationRef location,
         IReadOnlyList<ProviderResult> results,
@@ -78,6 +83,7 @@ public sealed class ConsensusCalculator(
             throw new InvalidOperationException("Duplicate provider results.");
         var grid = TimeAligner.CreateGrid(location, results, aggregatedAt);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(grid.Zone.Id);
+        // Непридатні відповіді відсіюються за ідентичністю джерела, координатами й актуальністю.
         string? Exclusion(ProviderResult r) =>
             !r.IsSuccess ? "provider_failed"
             : r.Forecast is not { } f ? "missing_forecast"
@@ -96,12 +102,14 @@ public sealed class ConsensusCalculator(
                 ? "source_expired"
             : null;
         var usable = results.Where(r => Exclusion(r) is null).ToArray();
+        // Часове узгодження використовує точні UTC-мітки без заповнення пропущених годин.
         var indexes = usable.ToDictionary(
             r => r.Provider,
             r => r.Forecast!.Points.GroupBy(p => p.ValidAtUtc).ToDictionary(g => g.Key, g => g.ToArray())
         );
         NormalizedForecastPoint? UniqueAt(WeatherProviderId provider, DateTimeOffset at) =>
             indexes.GetValueOrDefault(provider)?.GetValueOrDefault(at) is [var point] ? point : null;
+        // Імовірність опадів вибирається за пріоритетом джерел і межами погодинного періоду.
         PrecipitationChance? ProbabilityAt(DateTimeOffset at)
         {
             var precipitation = UniqueAt(WeatherProviderId.OpenMeteo, at.AddHours(1))?.Precipitation;
@@ -197,6 +205,7 @@ public sealed class ConsensusCalculator(
             );
         }
 
+        // Неповнота даних і зменшення кількості джерел позначаються окремими попередженнями.
         var warnings = new List<string>();
         if (grid.Zone.IsFallback)
             warnings.Add("timezone_utc_fallback");
@@ -297,12 +306,14 @@ public sealed class ConsensusCalculator(
         };
     }
 
+    // Модельні години поточної дати зберігають окреме походження кожного показника.
     private TodayModelPoint[] TodayModels(ForecastGrid grid, TimeZoneInfo zone, IEnumerable<ProviderResult> usable)
     {
         var providers = usable
             .Where(r => r.Provider is WeatherProviderId.OpenMeteo or WeatherProviderId.WeatherApi)
             .OrderBy(r => r.Provider)
             .ToArray();
+        // Модельні точки поточної місцевої дати агрегуються окремо від майбутнього прогнозу.
         var rows = providers
             .SelectMany(r =>
                 r.Forecast!.Points.Where(p => !r.Forecast.DuplicateTimes.Contains(p.ValidAtUtc))
@@ -393,6 +404,7 @@ public sealed class ConsensusCalculator(
         return output.ToArray();
     }
 
+    // Астрономічні події вибираються за місцевою датою й повнотою, без усереднення часу.
     private static SolarDay[] SolarDays(ForecastGrid grid, LocationRef location, IEnumerable<ProviderResult> usable) =>
         usable
             .Where(r => r.Provider is WeatherProviderId.OpenMeteo or WeatherProviderId.WeatherApi)
@@ -430,11 +442,13 @@ public sealed class ConsensusCalculator(
 
     private static double MeanPair(double a, double b)
     {
+        // Обчислення середнього центральної пари враховує можливе переповнення суми.
         var sum = a + b;
 
         return double.IsFinite(sum) ? sum / 2 : a / 2 + b / 2;
     }
 
+    // Єдиний доступ до числових полів використовується в агрегації та перевірці кешу.
     public static double? Scalar(NormalizedForecastPoint p, WeatherMetric metric) =>
         metric switch
         {

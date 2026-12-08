@@ -28,6 +28,7 @@ export function settingsChanged(draft: Profile, baseline: Profile) {
   );
 }
 
+// Збережені поля приймаються лише якщо користувач не змінив їх під час запиту.
 export function mergeSavedProfile(
   latest: Profile,
   sent: Profile,

@@ -9,6 +9,7 @@ using MeteoAgregat.Infrastructure.Persistence.Entities;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Кодування SQL-пакета узгоджує табличні показники з повними JSON-метаданими.
 public static class ForecastSqlCodec
 {
     private const string Schema = "forecast-sql-v1";
@@ -80,6 +81,7 @@ public static class ForecastSqlCodec
 
     private sealed record PointMetadata(string Version, ConsensusPoint Point);
 
+    // Пакет розкладається на знімок і точки зі збереженням походження та контрольної суми.
     public static void Write(ForecastSnapshot row, ForecastCacheKey key, StoredForecast stored)
     {
         var p = stored.Packet;
@@ -134,6 +136,7 @@ public static class ForecastSqlCodec
             throw new JsonException("Forecast metadata exceeds bounded capacity.");
     }
 
+    // Несумісний або пошкоджений SQL-знімок відхиляється замість часткового відновлення.
     public static StoredForecast? Read(ForecastSnapshot row)
     {
         try
@@ -145,6 +148,7 @@ public static class ForecastSqlCodec
                 || row.Points.Sum(x => x.ProvenanceJson.Length) > 2097152
             )
                 return null;
+            // Пакет відновлюється лише за узгоджених версій, метаданих і контрольного дайджесту.
             var coverage = JsonSerializer.Deserialize<Coverage>(row.CoverageJson, Json)!;
             var providers = JsonSerializer.Deserialize<Providers>(row.ProvenanceJson, Json)!;
             if (coverage.SolarDays.Any(s => s is null) || coverage.TodayModel.Any(m => m is null))
@@ -166,6 +170,7 @@ public static class ForecastSqlCodec
             var points = new List<ConsensusPoint>();
             foreach (var r in row.Points.OrderBy(x => x.ValidAtUtc))
             {
+                // Дубльовані значення SQL-полів звіряються з повними метаданими відповідної точки.
                 var meta = JsonSerializer.Deserialize<PointMetadata>(r.ProvenanceJson, Json)!;
                 if (meta.Point.Metrics.Values.Any(x => x is null || x.Contributions.Any(c => c is null)))
                     return null;

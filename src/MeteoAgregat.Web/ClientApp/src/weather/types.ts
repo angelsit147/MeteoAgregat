@@ -70,6 +70,7 @@ export interface Row {
   isPast: boolean;
   available: boolean;
 }
+// Слоти шкали часу поєднують сітку локальної доби з доступними даними пакета.
 export function slots(forecast: Forecast, date: string, now: number): Row[] {
   const future = forecast.points.filter((p) => p.localDate === date);
   if (date !== forecast.days[0].localDate)
@@ -81,6 +82,7 @@ export function slots(forecast: Forecast, date: string, now: number): Row[] {
       available: Number.isFinite(point.temperatureC),
     }));
   const byTime = (points: Point[]) => new Map(points.map((p) => [Date.parse(p.validAtUtc), p]));
+  // Минулі слоти поточної дати використовують модельні дані, майбутні — прогнозні.
   const models = byTime(forecast.todayModel || []),
     upcoming = byTime(future);
   return forecast.todaySlots.map((localTimeWithOffset) => {
@@ -96,6 +98,7 @@ export function slots(forecast: Forecast, date: string, now: number): Row[] {
     };
   });
 }
+// Клієнт враховує строк MET лише за його внеску до показників або погодної категорії.
 export function expiry(forecast: Forecast) {
   const limits = [
     Date.parse(forecast.collectionStartedAtUtc) + 3600000,

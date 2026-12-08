@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Geocoding;
 
+// Короткочасний кеш підказок обмежений строком і місткістю в межах одного процесу.
 public sealed class GeocodingCache(TimeProvider clock, IOptions<GeocodingOptions> options)
 {
     private readonly object gate = new();
@@ -30,6 +31,7 @@ public sealed class GeocodingCache(TimeProvider clock, IOptions<GeocodingOptions
     {
         lock (gate)
         {
+            // Перед додаванням видаляються прострочені записи та перевіряється місткість кешу.
             var now = clock.GetUtcNow();
             foreach (
                 var expired in entries.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key).ToArray()

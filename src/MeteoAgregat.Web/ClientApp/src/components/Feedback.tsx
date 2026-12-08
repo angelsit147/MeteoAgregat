@@ -8,6 +8,7 @@ export function Button({
   return <button type={type} className={className} {...props} />;
 }
 
+// Роль і пріоритет оголошення повідомлення залежать від його інформаційного стану.
 export function StatusMessage({
   id,
   children,

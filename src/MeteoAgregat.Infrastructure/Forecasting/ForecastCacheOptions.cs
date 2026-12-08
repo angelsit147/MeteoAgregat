@@ -1,5 +1,6 @@
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Обмеження кешу задають строк, місткість, очищення та конкурентність оновлень.
 public sealed class ForecastCacheOptions
 {
     public bool Enabled { get; set; } = true;

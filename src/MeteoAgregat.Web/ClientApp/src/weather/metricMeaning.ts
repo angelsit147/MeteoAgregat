@@ -3,6 +3,7 @@ interface Meaning {
   explanation?: string;
 }
 
+// Пороги швидкості вітру задані за спаданням для вибору відповідної категорії Бофорта.
 const beaufort: [number, string][] = [
   [32.7, 'Вітер ураганної сили'],
   [28.5, 'Жорстокий шторм'],
@@ -19,6 +20,7 @@ const beaufort: [number, string][] = [
   [0, 'Штиль'],
 ];
 
+// Словесні характеристики доповнюють придатні значення без зміни самих метеоданих.
 export function metricMeaning(key: string, value: number | null | undefined): Meaning | undefined {
   if (value == null || !Number.isFinite(value) || value < 0) return;
   switch (key) {

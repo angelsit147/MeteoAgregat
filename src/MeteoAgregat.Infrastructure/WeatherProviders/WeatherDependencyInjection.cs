@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Спільні обмеження й адаптери джерел реєструються разом із валідаторами параметрів.
 internal static class WeatherDependencyInjection
 {
     public static IServiceCollection AddWeatherProviders(this IServiceCollection services)
@@ -124,6 +125,7 @@ internal static class WeatherDependencyInjection
         return services;
     }
 
+    // Часом керують власні бюджети; перенаправлення та журналювання HTTP вимкнено.
     private static void Configure(IHttpClientBuilder builder) =>
         builder
             .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)

@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Облікові операції поєднують Identity з транзакційним станом сеансів і відновлення.
 public sealed class AccountService(
     MeteoDbContext db,
     UserManager<ApplicationUser> users,
@@ -31,6 +32,7 @@ public sealed class AccountService(
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
     );
 
+    // Реєстрація перевіряє дані й версію умов та створює користувача разом із налаштуваннями.
     public async Task<Guid> RegisterAsync(RegisterRequest request, CancellationToken token)
     {
         var name = AccountValidation.Name(request.DisplayName);
@@ -43,6 +45,7 @@ public sealed class AccountService(
             return await AccountDatabase.Guard(async () =>
             {
                 await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+                // Блокування адреси й транзакція узгоджують конкурентну реєстрацію користувачів.
                 if (await AccountDatabase.LockEmail(db, users.NormalizeEmail(address), token) is not null)
                     throw new AccountException(AccountError.DuplicateEmail);
                 var user = new ApplicationUser
@@ -78,6 +81,7 @@ public sealed class AccountService(
         }
     }
 
+    // Вхід перевіряє пароль і блокування та формує серверну ідентичність користувача.
     public Task<ClaimsPrincipal> LoginAsync(LoginRequest request, CancellationToken token) =>
         AccountDatabase.Guard(async () =>
         {
@@ -89,6 +93,7 @@ public sealed class AccountService(
             var now = clock.GetUtcNow();
             if (user is null)
             {
+                // Перевірка хешу зменшує відмінність обробки наявної та відсутньої адреси.
                 _ = DummyHasher.VerifyHashedPassword(Dummy, DummyHash, request.Password);
                 throw new AccountException(AccountError.InvalidCredentials);
             }
@@ -97,6 +102,7 @@ public sealed class AccountService(
                 throw new AccountException(AccountError.InvalidCredentials);
             if (!await users.CheckPasswordAsync(user, request.Password))
             {
+                // Невдалі спроби входу накопичуються для тимчасового блокування облікового запису.
                 user.AccessFailedCount++;
                 if (user.AccessFailedCount >= options.Value.LockoutAttempts)
                 {
@@ -135,6 +141,7 @@ public sealed class AccountService(
             );
         });
 
+    // Запит відновлення готує одноразовий стан і передає лист до обмеженої фонової черги.
     public async Task ForgotAsync(ForgotPasswordRequest request, CancellationToken token)
     {
         var address = AccountValidation.Email(request.Email);
@@ -146,6 +153,7 @@ public sealed class AccountService(
                 return null;
             var now = clock.GetUtcNow();
 
+            // Повторне надсилання обмежується за часом, а попередні стани відновлення замінюються.
             var pending = await db.PasswordResetStates.Where(x => x.UserId == user.Id).ToArrayAsync(token);
             if (
                 pending.Any(x =>
@@ -160,6 +168,7 @@ public sealed class AccountService(
                 new()
                 {
                     UserId = user.Id,
+                    // У базі зберігається дайджест токена відновлення замість його відкритого значення.
                     TokenDigest = Digest(user.Id, encoded),
                     CreatedAtUtc = now,
                     ExpiresAtUtc = now.AddMinutes(options.Value.ResetMinutes),
@@ -181,6 +190,7 @@ public sealed class AccountService(
             logger.LogWarning("Password reset delivery queue is full; request remains generic.");
     }
 
+    // Відновлення змінює пароль за чинним токеном і відкликає попередні сеанси.
     public async Task ResetAsync(ResetPasswordRequest request, CancellationToken token)
     {
         var address = AccountValidation.Email(request.Email);
@@ -198,6 +208,7 @@ public sealed class AccountService(
                 ?? throw new AccountException(AccountError.ResetInvalid);
             var now = clock.GetUtcNow();
             var digest = Digest(user.Id, request.Token);
+            // Одноразове використання токена фіксується в тій самій транзакції, що й зміна пароля.
             var claimed = await db
                 .PasswordResetStates.Where(x =>
                     x.TokenDigest == digest
@@ -235,6 +246,7 @@ public sealed class AccountService(
         });
     }
 
+    // Зміна пароля потребує чинної автентифікації, поточного пароля та нових облікових даних.
     public async Task ChangePasswordAsync(
         ClaimsPrincipal principal,
         ChangePasswordRequest request,
@@ -262,6 +274,7 @@ public sealed class AccountService(
                         : AccountError.Validation
                 );
             await db.AuthTickets.Where(x => x.UserId == userId).ExecuteDeleteAsync(token);
+            // Зміна пароля відкликає попередні сеанси та запити відновлення.
             await db.PasswordResetStates.Where(x => x.UserId == userId).ExecuteDeleteAsync(token);
             await tx.CommitAsync(token);
             return true;

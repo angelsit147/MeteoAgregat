@@ -1,5 +1,6 @@
 import type { Place, Unit } from './weather/types';
 import { guid } from './navigation';
+// Локальне сховище містить публічну історію та гостьову одиницю, а не приватний профіль.
 const HISTORY = 'meteo.history.v1',
   UNIT = 'meteo.unit.v1';
 let memory = new Map<string, string>(),
@@ -10,6 +11,7 @@ const report = () => {
     window.dispatchEvent(new Event('storageunavailable'));
   }
 };
+// За недоступності сховища браузера публічні дані зберігаються в пам’яті сторінки.
 function read(key: string) {
   if (failed && memory.has(key)) return memory.get(key);
   try {
@@ -29,6 +31,7 @@ function write(key: string, value: string) {
     report();
   }
 }
+// До локальної історії потрапляє лише обмежений набір публічних полів локації.
 export function publicLocation(input: unknown): Place | null {
   const value = input as Record<string, unknown> | null;
   if (!value || !guid(value.locationId)) return null;
@@ -38,6 +41,7 @@ export function publicLocation(input: unknown): Place | null {
     result[key] = typeof value[key] === 'string' ? value[key].slice(0, 200) : null;
   return result;
 }
+// Історія відновлюється лише з перевірених публічних карток без повторних ідентифікаторів.
 export function historyLocations() {
   try {
     const raw = JSON.parse(read(HISTORY) ?? '[]');
@@ -52,6 +56,7 @@ export function historyLocations() {
     return [];
   }
 }
+// Повторний перегляд переміщує локацію на початок історії з п’яти записів.
 export function rememberLocation(location: Place) {
   const item = publicLocation(location);
   if (!item) return;

@@ -3,6 +3,7 @@ using MeteoAgregat.Core.Weather;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders.MetCaching;
 
+// Ключ MET розрізняє канонічні координати та задану або відсутню висоту.
 public readonly record struct MetCacheKey(string CoordinateKey, string AltitudeKey)
 {
     public const string Provider = "met-norway";
@@ -13,6 +14,7 @@ public readonly record struct MetCacheKey(string CoordinateKey, string AltitudeK
         new(request.Coordinates.Key, request.AltitudeMeters?.ToString(CultureInfo.InvariantCulture) ?? "none");
 }
 
+// Стан відповіді MET зберігає тіло, актуальність і незалежні обмеження наступного запиту.
 public sealed record MetCacheEntry(MetCacheKey Key)
 {
     public string SchemaVersion { get; init; } = MetCacheKey.Schema;
@@ -85,6 +87,7 @@ public sealed record MetCacheEntry(MetCacheKey Key)
         && DownloadedAtUtc.HasValue
         && ValidatedAtUtc.HasValue;
 
+    // Повторне використання потребує сумісного тіла, завершеного запиту й чинних часових меж.
     public bool IsFresh(DateTimeOffset now) =>
         HasCompatibleBody
         && !RequestPending

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Header, Footer } from './PageChrome.tsx';
 export type PageKind = 'home' | 'profile' | 'terms' | 'auth';
 
+// Спільна оболонка узгоджує навігацію, основний вміст і повідомлення різних сторінок.
 export function AppLayout({
   page,
   children,

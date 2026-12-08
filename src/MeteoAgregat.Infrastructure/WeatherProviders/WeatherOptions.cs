@@ -71,6 +71,7 @@ public sealed class MetNorwayOptions
         return contact.StartsWith('(') ? value : $"{value[..separator]} ({contact})";
     }
 
+    // Ідентифікація MET перевіряє контакт і відхиляє зарезервовані демонстраційні домени.
     public bool HasValidIdentification()
     {
         var header = GetHeaderValue();
@@ -109,5 +110,6 @@ public sealed class MetCacheOptions
     public int MaxEntries { get; set; } = 128;
     public int InactiveDays { get; set; } = 30;
 
+    // Мінімальна пауза MET відокремлена від строку актуальності збереженого тіла відповіді.
     public int MinimumRequestIntervalMinutes { get; set; } = 180;
 }

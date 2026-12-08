@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { tokens } from '../styles/tokens';
 
+// Базове компонування прогнозу й бічних списків задається до адаптивних уточнень.
 globalStyle('.weather-layout', {
   display: 'grid',
   gridTemplateColumns: 'minmax(0,1fr) 290px',

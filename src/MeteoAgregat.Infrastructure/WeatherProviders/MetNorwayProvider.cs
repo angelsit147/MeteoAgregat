@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Адаптер MET використовує протокол повторної перевірки та окреме сховище HTTP-стану.
 public sealed class MetNorwayProvider(
     HttpClient client,
     WeatherProviderRunner runner,
@@ -27,6 +28,7 @@ public sealed class MetNorwayProvider(
                     || !options.Value.HasValidIdentification()
                 )
                     return new(Id, ProviderStatus.NotConfigured, ProviderFailure.NotConfigured);
+                // Звернення до MET узгоджується зі збереженими метаданими кешу та строком повтору.
                 return await cache.GetAsync(request, client, userAgent, ct);
             },
             cancellationToken

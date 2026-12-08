@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Web.Authentication;
 
+// Захист ключів, cookie й серверних сеансів налаштовується в єдиній точці композиції.
 public static class AccountSecurity
 {
     internal static readonly string[] RateLimitPolicyNames =
@@ -47,6 +48,7 @@ public static class AccountSecurity
             )
         )
             throw new InvalidOperationException("Data Protection keys must not be public.");
+        // Сховище ключів не допускається всередині дерева вихідного коду.
         for (
             var current = new DirectoryInfo(builder.Environment.ContentRootPath);
             current is not null;
@@ -73,6 +75,7 @@ public static class AccountSecurity
         {
             var sid = WindowsIdentity.GetCurrent().User
                 ?? throw new InvalidOperationException("Windows user unavailable.");
+            // Доступ до каталогу ключів обмежується поточним обліковим записом і SYSTEM.
             var acl = new DirectorySecurity();
             acl.SetAccessRuleProtection(true, false);
             acl.SetOwner(sid);
@@ -94,6 +97,7 @@ public static class AccountSecurity
             .Services.AddDataProtection()
             .SetApplicationName("MeteoAgregat")
             .PersistKeysToFileSystem(directory);
+        // Ключі захищаються заданим сертифікатом або DPAPI поточного користувача Windows.
         var thumbprint = builder.Configuration["DataProtection:CertificateThumbprint"];
         if (!string.IsNullOrWhiteSpace(thumbprint))
         {
@@ -185,6 +189,7 @@ public static class AccountSecurity
         );
 }
 
+// Публічні читання можуть виконуватися без відновлення приватного SQL-сеансу.
 public sealed class PublicReadAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -195,6 +200,7 @@ public sealed class PublicReadAuthenticationHandler(
         Task.FromResult(AuthenticateResult.NoResult());
 }
 
+// Змінювальні облікові запити проходять узгоджену перевірку походження та CSRF-токена.
 public sealed class AccountRequestFilter(IAntiforgery antiforgery) : IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -207,6 +213,7 @@ public sealed class AccountRequestFilter(IAntiforgery antiforgery) : IAsyncActio
         }
 
         var request = context.HttpContext.Request;
+        // Походження змінювального запиту звіряється з фактичним походженням сервера.
         var origin = request.Headers.Origin.ToString();
         if (
             request.Headers["Sec-Fetch-Site"] == "cross-site"

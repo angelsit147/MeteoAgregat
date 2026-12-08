@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace MeteoAgregat.Web.Configuration;
 
+// Локальні EF-інструменти створюють контекст із User Secrets та змінних середовища.
 public sealed class MeteoDbContextFactory : IDesignTimeDbContextFactory<MeteoDbContext>
 {
     public MeteoDbContext CreateDbContext(string[] args)

@@ -2,6 +2,7 @@ import { AppLayout } from './AppLayout.tsx';
 import { Terms } from '../Terms.tsx';
 import { Privacy } from '../Privacy.tsx';
 
+// Повний документ умов або приватності формується під час збірки без виконання JavaScript.
 export function TermsDocument({ privacy = false }: { privacy?: boolean } = {}) {
   return (
     <html lang="uk">

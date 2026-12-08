@@ -2,6 +2,7 @@ using MeteoAgregat.Core.Weather;
 
 namespace MeteoAgregat.Infrastructure.Persistence.Entities;
 
+// Знімок поєднує ключ, версії, строк і дочірні точки збереженого консенсусного прогнозу.
 public sealed class ForecastSnapshot
 {
     public Guid Id { get; set; } = Guid.NewGuid();

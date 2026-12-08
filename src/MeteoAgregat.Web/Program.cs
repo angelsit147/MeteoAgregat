@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
+// Точка запуску поєднує інфраструктуру, захист, HTTP-конвеєр і статичний клієнт.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
@@ -214,6 +215,7 @@ app.Use(
             || context.Request.Path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) == true
         )
             context.Response.Headers.CacheControl = "no-store";
+        // Сторінка відновлення не передає параметри посилання через Referer і не кешується.
         if (context.Request.Path == "/reset-password.html")
         {
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -268,6 +270,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// Перевірка життєздатності процесу відокремлена від готовності бази даних.
 app.MapHealthChecks(
     "/health/live",
     new HealthCheckOptions { Predicate = _ => false, ResponseWriter = HealthResponseWriter.WriteAsync }

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Persistence.Stores;
 
+// SQL-сховище видає цілісний пакет і транзакційно замінює його разом із точками.
 public sealed class ForecastStore(
     IServiceScopeFactory scopes,
     TimeProvider clock,
@@ -20,6 +21,7 @@ public sealed class ForecastStore(
     ILogger<ForecastStore> logger
 ) : IForecastStore
 {
+    // Читання поєднує перевірку строку, декодування та валідацію збереженого прогнозу.
     public async Task<StoredForecast?> ReadAsync(ForecastCacheKey key, CancellationToken cancellationToken)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
@@ -32,6 +34,7 @@ public sealed class ForecastStore(
                 IsolationLevel.Serializable,
                 cancellationToken
             );
+            // Пакет і його точки читаються в одній транзакції без частково заміненого вмісту.
             var query = db.ForecastSnapshots.AsNoTracking().Where(x => x.ExpiresAtUtc > clock.GetUtcNow());
             if (key.TimeZoneId is not null)
                 query = query.Where(x => x.CacheKey == key.Value);
@@ -83,6 +86,7 @@ public sealed class ForecastStore(
         }
     }
 
+    // Збереження враховує версію рядка, місткість кешу та результат конкурентної заміни.
     public async Task<ForecastSaveResult> SaveAsync(
         ForecastCacheKey key,
         StoredForecast forecast,
@@ -113,6 +117,7 @@ public sealed class ForecastStore(
             {
                 replacement.Id = row.Id;
                 replacement.RowVersion = row.RowVersion;
+                // Метадані та всі точки пакета замінюються атомарно в межах спільної транзакції.
                 db.Entry(row).CurrentValues.SetValues(replacement);
                 db.Entry(row).Property(x => x.CoverageJson).IsModified = true;
                 await db.SaveChangesAsync(cancellationToken);
@@ -165,6 +170,7 @@ public sealed class ForecastStore(
             var db = scope.ServiceProvider.GetRequiredService<MeteoDbContext>();
             var now = clock.GetUtcNow();
             await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+            // Фонове очищення обмежується пакетом прострочених записів.
             var ids = await db
                 .ForecastSnapshots.Where(x => x.ExpiresAtUtc <= now)
                 .OrderBy(x => x.ExpiresAtUtc)

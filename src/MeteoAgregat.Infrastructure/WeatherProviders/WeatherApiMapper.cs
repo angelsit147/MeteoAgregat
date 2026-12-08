@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Погодинні й добові дані WeatherAPI перетворюються без домислювання несумісних показників.
 public sealed class WeatherApiMapper(
     WeatherNormalizer normalizer,
     TimeProvider clock,
@@ -55,6 +56,7 @@ public sealed class WeatherApiMapper(
                 continue;
             }
 
+            // Горизонт WeatherAPI обмежується місцевими календарними датами, а не ковзними годинами.
             firstDate ??= date;
             if (date < firstDate || date >= firstDate.Value.AddDays(options.Value.ForecastDays))
             {
@@ -97,6 +99,7 @@ public sealed class WeatherApiMapper(
                 point.Scalar(WeatherMetric.CloudCover, hour.Get("cloud"), "%");
                 point.Scalar(WeatherMetric.Visibility, hour.Get("vis_km"), "km");
 
+                // Тиск із непідтвердженим висотним рівнем не включається до тиску на рівні моря.
                 if (!hour.Get("pressure_mb").IsMissing())
                     point.Incompatible(WeatherMetric.SeaLevelPressure);
                 point.PressureSource = "pressure_mb: vertical reference unconfirmed; excluded";
@@ -127,6 +130,7 @@ public sealed class WeatherApiMapper(
     }
 }
 
+// Помилки WeatherAPI розрізняють відмову доступу, обмеження тарифу й вичерпання квоти.
 internal static class WeatherApiErrors
 {
     public static ProviderFailure? Classify(JsonElement error)

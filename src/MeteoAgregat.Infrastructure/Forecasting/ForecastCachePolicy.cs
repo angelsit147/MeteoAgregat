@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Політика кешу перевіряє строк, структуру та узгодженість прогнозу перед використанням.
 public sealed class ForecastCachePolicy(
     IOptions<ForecastCacheOptions> options,
     WeatherNormalizer? normalizer = null
@@ -12,11 +13,13 @@ public sealed class ForecastCachePolicy(
 {
     public DateTimeOffset? Expiry(ForecastPacket packet)
     {
+        // Строк кешу відраховується від початку збору, а не від останнього читання.
         var expires = packet.CollectionStartedAtUtc.AddMinutes(Math.Min(options.Value.TtlMinutes, 60));
         var usedMet = packet.Points.Any(p =>
             p.Metrics.Values.Any(m => m.Contributions.Any(c => c.Provider == WeatherProviderId.MetNorway && c.Accepted))
             || p.Condition.SourceIds.Contains(WeatherProviderId.MetNorway)
         );
+        // Строк MET обмежує пакет лише за фактичного внеску цього джерела.
         if (usedMet)
         {
             var met = packet.ProviderResults.SingleOrDefault(p => p.Provider == WeatherProviderId.MetNorway);
@@ -65,6 +68,7 @@ public sealed class ForecastCachePolicy(
             )
         )
             return false;
+        // Часові межі, склад показників і походження даних перевіряються як інваріанти пакета.
         var expected = Grid(p, p.Location, p.Range.ReferenceAtUtc);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(p.Range.Zone.Id);
         if (
@@ -209,6 +213,7 @@ public sealed class ForecastCachePolicy(
                 || metric.Contributions.Select(c => c.Provider).Distinct().Count() != metric.Contributions.Count
             )
                 return false;
+            // Збережені модельні значення звіряються з повторним обчисленням за внесками джерел.
             var canonical = math.CalculateMetric(
                 pair.Key,
                 metric.Contributions.Select(c => new MetricInput(c.Provider, c.Value, c.Quality))
@@ -300,6 +305,7 @@ public sealed class ForecastCachePolicy(
 
         if (grid.LocalStartDate != p.Range.LocalStartDate || grid.EndExclusiveUtc != p.Range.EndExclusiveUtc)
             return null;
+        // Проєкція відкидає минулі точки без зміни медіан і строку актуальності пакета.
         var points = p.Points.Where(x => x.ValidAtUtc >= now).ToArray();
         if (
             !points.Select(x => x.ValidAtUtc).SequenceEqual(grid.Slots)
@@ -337,6 +343,7 @@ public sealed class ForecastCachePolicy(
             "condition_disagreement",
             "condition_tie",
         ];
+        // Похідні попередження переобчислюються лише для точок, що залишилися у прогнозі.
         var warnings = p.Warnings.Except(derived).ToList();
         if (rebindLocationZone)
         {

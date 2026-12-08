@@ -17,9 +17,11 @@ export const conditions: Record<string, string> = {
   Unknown: 'Стан погоди невідомий',
 };
 const temperatureFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
+// Температура перетворюється й округлюється лише для відображення в обраній одиниці.
 export const temperature = (value: number | null, unit: Unit = 'C') => {
   if (!Number.isFinite(value)) return '–';
   const display = temperatureFormat.format(unit === 'F' ? (value! * 9) / 5 + 32 : value!);
+  // Від’ємний нуль усувається лише під час відображення температури.
   return `${display === temperatureFormat.format(-0) ? temperatureFormat.format(0) : display}°`;
 };
 export const number = (value: number, suffix = '') =>
@@ -31,11 +33,13 @@ const defaultDateOptions: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'short',
 };
+// Місцева календарна дата форматується без зсуву через часову зону браузера.
 export function dateLabel(value: string, options: Intl.DateTimeFormatOptions = defaultDateOptions) {
   return new Intl.DateTimeFormat('uk-UA', { ...options, timeZone: 'UTC' }).format(
     new Date(value + 'T12:00:00Z'),
   );
 }
+// Час і UTC-зміщення беруться з серверної локальної мітки обраної точки.
 export function timeLabel(point: { localTimeWithOffset: string }) {
   const match =
     typeof point?.localTimeWithOffset === 'string' &&
@@ -62,6 +66,7 @@ export function locationName(value: Place) {
 }
 export const locationDescription = (value: Place) =>
   [value?.adminRegion, value?.country].filter(Boolean).join(', ');
+// Причина відсутності показника відрізняє нижню межу від несумісних або відсутніх даних.
 export function metricState(metric?: Partial<Metric>) {
   if (Number.isFinite(metric?.value) && (metric?.sourceCount ?? 0) > 0) return '';
   if (metric?.lowerBound) return 'Є лише нижня межа; точне значення відсутнє';
@@ -77,6 +82,7 @@ export function nearestPoint<T extends { at: number; available: boolean }>(
   points: T[],
   now: number,
 ): T | undefined {
+  // За однакової відстані до поточного часу вибирається раніша доступна точка.
   let closest: T | undefined;
   for (const point of points) {
     if (!point.available) continue;
@@ -87,6 +93,7 @@ export function nearestPoint<T extends { at: number; available: boolean }>(
   }
   return closest;
 }
+// Перед відображенням перевіряється очікувана структура пакета прогнозу.
 export function validateForecast(input: unknown): Forecast {
   const value = input as Forecast;
   if (

@@ -33,6 +33,7 @@ globalStyle('.source-count', {
   letterSpacing: 'normal',
 });
 
+// Видимий знак довідки має окрему область взаємодії для миші та дотику.
 globalStyle('.source-info', {
   position: 'relative',
   isolation: 'isolate',

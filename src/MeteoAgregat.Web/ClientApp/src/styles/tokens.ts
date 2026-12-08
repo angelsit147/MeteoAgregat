@@ -13,6 +13,7 @@ export const tokens = {
     sectionGap: '20px',
     pageInset: '28px',
   },
+  // Розмір знака підказки відокремлено від області натискання мишею або дотиком.
   size: {
     infoGlyph: '18px',
     compactInfoGlyph: '16px',

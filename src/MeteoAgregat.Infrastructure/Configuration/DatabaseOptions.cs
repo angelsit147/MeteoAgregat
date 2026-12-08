@@ -13,6 +13,7 @@ public sealed class DatabaseOptions
     public int HealthTimeoutSeconds { get; set; } = 3;
 }
 
+// Параметри SQL перевіряються при запуску без включення рядка підключення до помилок.
 public sealed class DatabaseOptionsValidator : IValidateOptions<DatabaseOptions>
 {
     public ValidateOptionsResult Validate(string? name, DatabaseOptions options)

@@ -1,4 +1,5 @@
 import type { passwordChecks } from '../password';
+// Список показує виконання серверних правил пароля також для допоміжних технологій.
 export function PasswordRequirements({
   checks,
   id = 'passwordRules',

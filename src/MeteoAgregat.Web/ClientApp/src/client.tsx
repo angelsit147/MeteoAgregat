@@ -12,6 +12,7 @@ import { Home } from './weather/Home';
 import { Profile } from './Profile';
 import { account } from './session';
 
+// Посилання облікового запису оновлюється за спільними подіями зміни сеансу.
 function AccountLink() {
   const [, refresh] = useState(0);
   useEffect(() => {
@@ -26,6 +27,7 @@ function AccountLink() {
     </a>
   );
 }
+// Варіант сторінки визначає форму автентифікації у спільній оболонці.
 export function mountAuth(container: HTMLElement, page: AuthPage) {
   const props = prepareAuth(page);
   const Card = {
@@ -65,6 +67,7 @@ export { request, csrf } from './api';
 export { loadAccount, completeIdentityChange, logout, setFavorite } from './session';
 export { timeLabel, nearestPoint } from './weather/model';
 
+// HTML-вхід задає сторінку, для якої створюється кореневий React-компонент.
 const root = document.getElementById('root');
 if (root) {
   const page = document.body.dataset.page;

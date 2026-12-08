@@ -33,6 +33,7 @@ public sealed record OpenWeatherPayload(JsonElement Cod, JsonElement List, JsonE
 
 public sealed record MetNorwayPayload(JsonElement Type, JsonElement Geometry, JsonElement Properties);
 
+// Доступ до JSON-полів зберігає відмінність між відсутністю та некоректним типом значення.
 internal static class WeatherJson
 {
     public static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, MaxDepth = 32 };

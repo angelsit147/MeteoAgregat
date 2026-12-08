@@ -50,6 +50,7 @@ public sealed record MetricContribution(
     string? Reason
 );
 
+// Результат числової агрегації зберігає прийняті й відхилені внески кожного джерела.
 public sealed record ScalarConsensus(
     double? Value,
     IReadOnlyList<WeatherProviderId> SourceIds,
@@ -124,6 +125,7 @@ public sealed record ModelMetric(double? Value, MetricQuality Quality)
     public int SourceCount => SourceIds.Count;
 }
 
+// Модельна точка поточної дати відокремлена від майбутніх прогнозних точок.
 public sealed record TodayModelPoint(
     DateTimeOffset ValidAtUtc,
     DateTimeOffset LocalTimeWithOffset,
@@ -193,6 +195,7 @@ public sealed record ForecastPacket(
     IReadOnlyList<ForecastDay> Days
 )
 {
+    // Версія алгоритму розрізняє несумісні структури прогнозу та ключі проміжного сховища.
     public const string AlgorithmVersion = "median-utc3h-v4";
 
     public IReadOnlyList<TodayModelPoint> TodayModel { get; init; } = [];

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Пароль перевіряється за правилами Identity з підтримкою категорій літер Unicode.
 public sealed class UnicodePasswordValidator(IdentityErrorDescriber errors) : IPasswordValidator<ApplicationUser>
 {
     public Task<IdentityResult> ValidateAsync(
@@ -21,6 +22,7 @@ public sealed class UnicodePasswordValidator(IdentityErrorDescriber errors) : IP
         var lower = false;
         var digit = false;
         var special = false;
+        // Категорії літер перевіряються за Unicode-кодами без нормалізації самого пароля.
         for (var offset = 0; offset < password.Length;)
         {
             if (!Rune.TryGetRuneAt(password, offset, out var rune))

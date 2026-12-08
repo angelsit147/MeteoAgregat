@@ -12,6 +12,7 @@ export interface SearchHandle {
   revision(): number;
   focus(): void;
 }
+// Пошуковий компонент керує підказками, клавіатурним вибором і скасуванням запитів.
 export function LocationSearch({
   label,
   selected,
@@ -35,6 +36,7 @@ export function LocationSearch({
     controller = useRef<AbortController | null>(null),
     retryAt = useRef(0),
     generation = useRef(0);
+  // Покоління запиту відсіює застарілі результати після зміни пошукового тексту.
   function cancel() {
     ++generation.current;
     clearTimeout(timer.current);
@@ -72,6 +74,7 @@ export function LocationSearch({
     setBusy(true);
     setStatus(items.length ? 'Оновлюємо підказки…' : 'Шукаємо міста…');
     const current = generation.current;
+    // Пошук відкладається на 500 мс і враховує строк повтору, заданий сервером.
     timer.current = window.setTimeout(async () => {
       if (Date.now() < retryAt.current) {
         setItems([]);
@@ -115,6 +118,7 @@ export function LocationSearch({
     }, 500);
   }
   function choose(i: number) {
+    // Підказки попереднього запиту не можна вибрати під час їх оновлення.
     if (busy || !items[i]) return;
     const value = items[i];
     cancel();

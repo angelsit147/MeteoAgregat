@@ -1,5 +1,6 @@
 namespace MeteoAgregat.Infrastructure.Persistence.Entities;
 
+// SQL-запис відповіді джерела зберігає HTTP-метадані окремо від агрегованого прогнозу.
 public sealed class ProviderResponseCache
 {
     public Guid Id { get; set; } = Guid.NewGuid();

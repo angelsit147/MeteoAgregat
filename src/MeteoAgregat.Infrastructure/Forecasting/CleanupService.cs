@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Фонова служба періодично очищує прострочений кеш у межах окремого бюджету часу.
 public sealed class CleanupService(
     IForecastStore store,
     TimeProvider clock,
@@ -34,6 +35,7 @@ public sealed class CleanupService(
             {
                 break;
             }
+            // Недоступність сховища відкладає очищення до наступного циклу без зупинки служби.
             catch (Exception e) when (e is ForecastStoreException or OperationCanceledException)
             {
                 logger.LogWarning("Forecast cache cleanup deferred; cache data retained.");

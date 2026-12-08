@@ -2,6 +2,7 @@ using MeteoAgregat.Core.Accounts;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Налаштування узгоджують строки сеансів, відновлення та обмеження облікових операцій.
 public sealed class AccountOptions
 {
     public string TermsVersion { get; set; } = "v2";
@@ -27,6 +28,7 @@ public sealed class AccountOptions
     public TimeSpan AbsoluteLimit(bool persistent) =>
         persistent ? TimeSpan.FromDays(RememberAbsoluteDays) : TimeSpan.FromHours(AbsoluteHours);
 
+    // Часові ліміти й базове HTTPS-походження перевіряються перед використанням налаштувань.
     public static bool Valid(AccountOptions o) =>
         o.TermsVersion is { Length: >= 1 and <= 32 }
         && o.IdleMinutes is >= 1 and <= 120
@@ -77,6 +79,7 @@ public sealed class EmailOptions
     }
     public int TimeoutSeconds { get; set; } = 10;
 
+    // Активна пошта потребує SMTP-параметрів і облікових даних за ввімкненої автентифікації.
     public static bool Valid(EmailOptions o)
     {
         if (

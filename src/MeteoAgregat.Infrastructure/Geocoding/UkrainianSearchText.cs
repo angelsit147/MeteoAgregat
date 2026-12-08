@@ -2,6 +2,7 @@ using System.Text;
 
 namespace MeteoAgregat.Infrastructure.Geocoding;
 
+// Українські назви порівнюються з обмеженою транслітерацією без вигаданих підстановок.
 public static class UkrainianSearchText
 {
     public static string? Alternative(string text)
@@ -11,6 +12,7 @@ public static class UkrainianSearchText
             || !text.Any(c => c is >= 'А' and <= 'я' or 'Є' or 'є' or 'І' or 'і' or 'Ї' or 'ї' or 'Ґ' or 'ґ')
         )
             return null;
+        // Транслітерація враховує початок слова та не підміняє результати геокодера.
         var result = new StringBuilder();
         var initial = true;
         var allUpper = text.Where(char.IsLetter).All(c => !char.IsLower(c));
@@ -93,6 +95,7 @@ public static class UkrainianSearchText
             return 4;
         if (left == right)
             return 0;
+        // Точний транслітерований збіг має пріоритет над частковим збігом назви.
         var latinName = Key(Alternative(name ?? "") ?? name ?? "");
         var latinQuery = Key(Alternative(query) ?? query);
         if (latinQuery.Length != 0 && latinName == latinQuery)

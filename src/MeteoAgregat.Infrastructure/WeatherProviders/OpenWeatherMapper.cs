@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Тригодинні дані OpenWeather приводяться до спільного формату метеопоказників.
 public sealed class OpenWeatherMapper(
     WeatherNormalizer normalizer,
     TimeProvider clock,
@@ -44,6 +45,7 @@ public sealed class OpenWeatherMapper(
             point.Scalar(WeatherMetric.CloudCover, row.Get("clouds").Get("all"), "%");
             point.Scalar(WeatherMetric.SeaLevelPressure, main.Get("sea_level"), "hPa");
             point.PressureSource = "main.sea_level";
+            // Основне поле тиску доповнюється резервним зі збереженням походження значення.
             if (point.Quality(WeatherMetric.SeaLevelPressure) != MetricQuality.Available)
             {
                 point.Scalar(WeatherMetric.SeaLevelPressure, main.Get("pressure"), "hPa");
@@ -51,6 +53,7 @@ public sealed class OpenWeatherMapper(
             }
 
             point.Scalar(WeatherMetric.Visibility, row.Get("visibility"), "m");
+            // Досягнення межі видимості не означає точного значення для медіанної агрегації.
             point.VisibilityCap(10000);
             point.Condition(row.Get("weather").At(0).Get("id"), WeatherConditionMapper.FromOpenWeather);
             point.Day(row.Get("sys").Get("pod"), pod: true);

@@ -9,6 +9,7 @@ public sealed record ResetDelivery(string Recipient, Uri Link, DateTimeOffset Ex
 
 public sealed class ResetEmailQueue
 {
+    // Обмежена черга передає надсилання листів фоновому обробнику цього процесу.
     private readonly Channel<ResetDelivery> channel = Channel.CreateBounded<ResetDelivery>(
         new BoundedChannelOptions(16) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait }
     );
@@ -18,6 +19,7 @@ public sealed class ResetEmailQueue
     internal IAsyncEnumerable<ResetDelivery> Read(CancellationToken token) => channel.Reader.ReadAllAsync(token);
 }
 
+// Фоновий обробник виконує надсилання листів, не утримуючи обліковий HTTP-запит.
 public sealed class ResetEmailWorker(
     ResetEmailQueue queue,
     IEmailSender sender,
@@ -31,6 +33,7 @@ public sealed class ResetEmailWorker(
         {
             await foreach (var delivery in queue.Read(stoppingToken))
             {
+                // Прострочені інструкції відновлення не надсилаються з черги.
                 if (delivery.ExpiresAtUtc <= clock.GetUtcNow())
                 {
                     logger.LogInformation("Expired password reset delivery skipped.");

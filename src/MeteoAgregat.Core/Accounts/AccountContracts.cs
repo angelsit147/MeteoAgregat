@@ -55,6 +55,7 @@ public sealed record AccountView(
     Guid? DefaultLocationId
 );
 
+// Контракт операцій облікового запису відокремлює Core від Identity, HTTP і SQL.
 public interface IAccountService
 {
     Task<Guid> RegisterAsync(RegisterRequest request, CancellationToken token);
@@ -72,11 +73,13 @@ public interface IEmailSender
 
 public sealed class EmailDeliveryException() : Exception("Email delivery unavailable.");
 
+// Спільна валідація перевіряє формат облікових даних до виконання операцій.
 public static class AccountValidation
 {
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 128;
 
+    // Ім’я нормалізується до NFC з усуненням повторних пробілів.
     public static string Name(string? name)
     {
         try
@@ -97,6 +100,7 @@ public static class AccountValidation
         }
     }
 
+    // Поштова адреса перевіряється без дозволу відображуваного імені та пробільних символів.
     public static string Email(string? value)
     {
         var email = value?.Trim() ?? "";
@@ -112,6 +116,7 @@ public static class AccountValidation
         return email;
     }
 
+    // Перевіряються довжина й підтвердження пароля без зміни його символів.
     public static void Password(string? password, string? confirmation)
     {
         if (

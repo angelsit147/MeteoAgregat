@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Geocoding;
 
+// Зворотне геокодування надає приблизний підпис, не замінюючи координат пристрою.
 public sealed class OpenWeatherReverseGeocodingClient(
     HttpClient client,
     WeatherHttp http,
@@ -32,6 +33,7 @@ public sealed class OpenWeatherReverseGeocodingClient(
         message.Headers.Accept.ParseAdd("application/json");
         try
         {
+            // Зворотне геокодування використовує спільний обмежувач запитів OpenWeather.
             var response = await http.FetchAsync(client, WeatherProviderId.OpenWeather, message, deadline.Token);
             if (response.Body.Length > limits.Value.MaxResponseBytes)
                 throw new LocationException(LocationError.InvalidProviderResponse);
@@ -41,6 +43,7 @@ public sealed class OpenWeatherReverseGeocodingClient(
             if (json.RootElement.GetArrayLength() == 0)
                 return null;
 
+            // Приблизний підпис координат надається українською мовою, якщо назва доступна.
             var place = json.RootElement[0];
             var name = Text(place, "name", true);
             if (place.TryGetProperty("local_names", out var names))

@@ -8,11 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Сервіс профілю узгоджує персональні дані, версію налаштувань і видалення користувача.
 public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUser> users) : IProfileService
 {
     public Task<ProfileView> GetAsync(Guid owner, CancellationToken token) =>
         AccountDatabase.Guard(() => Read(owner, token));
 
+    // Профіль повертає збережені налаштування разом із версією для наступного оновлення.
     private async Task<ProfileView> Read(Guid owner, CancellationToken token)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == owner, token)
@@ -32,6 +34,7 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
         );
     }
 
+    // Оновлення імені перевіряє актуальність форми в транзакції власника.
     public Task<ProfileView> UpdateAsync(Guid owner, UpdateProfileRequest request, CancellationToken token) =>
         AccountDatabase.Guard(async () =>
         {
@@ -41,6 +44,7 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
                 ?? throw new AccountException(AccountError.Unauthorized);
             var settings = await Version(owner, request.Version, token);
             user.DisplayName = name;
+            // Зміна імені також оновлює спільну версію профілю та налаштувань.
             user.ConcurrencyStamp = Guid.NewGuid().ToString();
             db.Entry(settings).Property(x => x.TemperatureUnit).IsModified = true;
             await db.SaveChangesAsync(token);
@@ -48,6 +52,7 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
             return await Read(owner, token);
         });
 
+    // Одиниця температури та типова локація зберігаються з перевіркою версії профілю.
     public Task<ProfileView> SettingsAsync(Guid owner, UpdateSettingsRequest request, CancellationToken token) =>
         AccountDatabase.Guard(async () =>
         {
@@ -83,12 +88,14 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
             throw new AccountException(AccountError.Validation);
         var row = await db.UserSettings.SingleOrDefaultAsync(x => x.UserId == owner, token)
             ?? throw new AccountException(AccountError.StorageUnavailable);
+        // Версія рядка запобігає перезапису налаштувань застарілою формою.
         if (!row.RowVersion.SequenceEqual(expected))
             throw new AccountException(AccountError.Conflict);
         db.Entry(row).Property(x => x.RowVersion).OriginalValue = expected;
         return row;
     }
 
+    // Видалення облікового запису транзакційно прибирає пов’язані персональні записи.
     public async Task DeleteAsync(Guid owner, DeleteAccountRequest request, CancellationToken token)
     {
         if (!request.Confirmed || request.CurrentPassword is null || request.CurrentPassword.Length is < 1 or > 128)
@@ -98,6 +105,7 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
             var user = await AccountDatabase.LockUser(db, owner, token)
                 ?? throw new AccountException(AccountError.Unauthorized);
+            // Видалення підтверджується чинним паролем власника облікового запису.
             if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
                 throw new AccountException(AccountError.InvalidCredentials);
 
@@ -122,6 +130,7 @@ public sealed class ProfileService(MeteoDbContext db, UserManager<ApplicationUse
         );
 }
 
+// Список обраного прив’язується до власника зі спільним обмеженням кількості локацій.
 public sealed class FavoriteService(MeteoDbContext db, TimeProvider clock) : IFavoriteService
 {
     public Task<IReadOnlyList<ProfileLocation>> GetAsync(Guid owner, CancellationToken token) =>
@@ -148,6 +157,7 @@ public sealed class FavoriteService(MeteoDbContext db, TimeProvider clock) : IFa
             ).ToArrayAsync(token);
         });
 
+    // Блокування власника узгоджує перевірку ліміту з одночасним додаванням обраного.
     public async Task PutAsync(Guid owner, Guid locationId, CancellationToken token) =>
         await AccountDatabase.Guard(async () =>
         {
@@ -156,6 +166,7 @@ public sealed class FavoriteService(MeteoDbContext db, TimeProvider clock) : IFa
                 ?? throw new AccountException(AccountError.Unauthorized);
             if (!await db.Locations.AnyAsync(x => x.Id == locationId, token))
                 throw new AccountException(AccountError.NotFound);
+            // Повторне додавання наявної локації не витрачає місце у списку обраного.
             if (!await db.FavoriteLocations.AnyAsync(x => x.UserId == owner && x.LocationId == locationId, token))
             {
                 if (await db.FavoriteLocations.CountAsync(x => x.UserId == owner, token) >= FavoriteRules.MaxCount)

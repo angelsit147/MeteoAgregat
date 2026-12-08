@@ -4,6 +4,7 @@ namespace MeteoAgregat.Core.Profiles;
 
 public static class FavoriteRules
 {
+    // Спільний ліміт обмежує кількість обраних локацій користувача.
     public const int MaxCount = 5;
 }
 
@@ -37,6 +38,7 @@ public sealed record UpdateSettingsRequest(TemperatureUnit TemperatureUnit, Guid
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DeleteAccountRequest(string CurrentPassword, bool Confirmed);
 
+// Контракт профілю передає власника й версію даних для узгодженого оновлення.
 public interface IProfileService
 {
     Task<ProfileView> GetAsync(Guid owner, CancellationToken token);
@@ -45,6 +47,7 @@ public interface IProfileService
     Task DeleteAsync(Guid owner, DeleteAccountRequest request, CancellationToken token);
 }
 
+// Обрані локації читаються та змінюються лише в контексті заданого власника.
 public interface IFavoriteService
 {
     Task<IReadOnlyList<ProfileLocation>> GetAsync(Guid owner, CancellationToken token);

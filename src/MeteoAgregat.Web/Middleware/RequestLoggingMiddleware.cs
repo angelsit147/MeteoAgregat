@@ -14,6 +14,7 @@ public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<Reque
         }
         finally
         {
+            // Журнал містить назву кінцевої точки замість повної адреси з параметрами запиту.
             var aborted = context.RequestAborted.IsCancellationRequested;
             var level = aborted ? LogLevel.Debug : LogLevel.Information;
             if (logger.IsEnabled(level))

@@ -10,6 +10,7 @@ using Microsoft.OpenApi;
 
 namespace MeteoAgregat.Web.OpenApi;
 
+// OpenAPI-схеми узгоджуються з JSON-серіалізацією та фактичними правилами HTTP-доступу.
 public static class ApiContractDocumentation
 {
     public static void Configure(OpenApiOptions options)
@@ -116,6 +117,7 @@ public static class ApiContractDocumentation
                 return Task.CompletedTask;
             }
         );
+        // Вимоги cookie й CSRF визначаються за метаданими кінцевих точок API.
         options.AddOperationTransformer(
             (operation, context, token) =>
             {

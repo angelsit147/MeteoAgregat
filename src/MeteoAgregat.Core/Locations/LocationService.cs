@@ -3,10 +3,12 @@ using System.Text;
 
 namespace MeteoAgregat.Core.Locations;
 
+// Сервіс узгоджує пошук і підтвердження локації перед наданням її прогнозу.
 public sealed class LocationService(IGeocodingProvider geocoder, ILocationStore store)
 {
     public const string Provider = "open-meteo";
 
+    // Пошук допускається лише для придатної довжини запиту та обмеженої кількості підказок.
     public Task<IReadOnlyList<LocationCandidate>> SearchAsync(
         string? query,
         int limit,
@@ -19,6 +21,7 @@ public sealed class LocationService(IGeocodingProvider geocoder, ILocationStore 
         string normalized;
         try
         {
+            // Пошуковий запит нормалізується до NFC без підміни назви населеного пункту.
             normalized = (query ?? string.Empty).Trim().Normalize(NormalizationForm.FormC);
         }
         catch (ArgumentException)
@@ -33,9 +36,11 @@ public sealed class LocationService(IGeocodingProvider geocoder, ILocationStore 
             : geocoder.SearchAsync(normalized, limit, cancellationToken);
     }
 
+    // Підтвердження перетворює зовнішню підказку або координати на збережену локацію.
     public async Task<LocationRef> ResolveAsync(ResolveLocationRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // Локація задається одним способом: посиланням на джерело або парою координат.
         var hasReference = request.Provider is not null || request.ExternalId is not null;
         var hasCoordinates = request.Lat.HasValue || request.Lon.HasValue;
         if (hasReference == hasCoordinates)
@@ -51,6 +56,7 @@ public sealed class LocationService(IGeocodingProvider geocoder, ILocationStore 
                 || id <= 0
             )
                 throw new LocationException(LocationError.InvalidRequest);
+            // Перед збереженням дані вибраної підказки повторно отримуються за її ідентифікатором.
             location = await geocoder.GetAsync(id.ToString(CultureInfo.InvariantCulture), cancellationToken)
                 ?? throw new LocationException(LocationError.NotFound);
         }

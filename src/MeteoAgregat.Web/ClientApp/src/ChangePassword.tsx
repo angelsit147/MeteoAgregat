@@ -11,6 +11,7 @@ const fields = [
   ['confirmPassword', 'Повторіть новий пароль'],
 ] as const;
 
+// Форма зміни пароля поєднує чинний пароль із перевіркою нових даних і станом запиту.
 export function ChangePassword() {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -91,6 +92,7 @@ export function ChangePassword() {
     } catch (error) {
       if (active.current) setMessage(errorMessage(error));
     } finally {
+      // Парольні поля очищуються після кожного завершеного запиту зміни пароля.
       form.reset();
       setChecks(passwordChecks('', policy));
       setVisible({});

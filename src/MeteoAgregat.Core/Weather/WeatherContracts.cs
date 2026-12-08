@@ -91,6 +91,7 @@ public sealed record PrecipitationChance(
     DateTimeOffset? EndAtUtc
 )
 {
+    // Період опадів має точно відповідати годині та підтримуваній парі джерело–подія.
     public bool CoversForecastHour(DateTimeOffset at) =>
         Quality == MetricQuality.Available
         && Percent is >= 0 and <= 100
@@ -122,6 +123,7 @@ public sealed record ProviderCapabilities(
     IReadOnlySet<WeatherMetric>? OptionalInstantMetrics = null
 );
 
+// Метадані розділяють час завантаження, перевірки, актуальності та дозволеного повтору.
 public sealed record ForecastSourceMetadata(
     DateTimeOffset DownloadedAtUtc,
     DateTimeOffset ValidatedAtUtc,
@@ -194,6 +196,7 @@ public sealed record SolarDay(
     string TimeZoneId
 )
 {
+    // Астрономічні мітки звіряються з місцевою датою, часовою зоною та порядком подій.
     public bool IsValid()
     {
         if (
@@ -238,6 +241,7 @@ public sealed record ProviderResult(
         );
 }
 
+// Спільний контракт адаптерів повертає нормалізовані дані або типізовану відмову.
 public interface IWeatherProvider
 {
     WeatherProviderId Id

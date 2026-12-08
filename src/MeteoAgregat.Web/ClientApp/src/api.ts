@@ -40,6 +40,7 @@ export const blockPrivateRequests = (value: boolean) => {
 export const clearCsrf = () => {
   bootstrap = undefined;
 };
+// Одночасні запити підготовки форми використовують спільний CSRF-запит.
 export async function csrf(): Promise<Bootstrap> {
   if (!bootstrap)
     bootstrap = request<Bootstrap>('/api/auth/csrf', { access: 'optional' }).catch((error) => {
@@ -48,6 +49,7 @@ export async function csrf(): Promise<Bootstrap> {
     });
   return bootstrap;
 }
+// Спільний HTTP-запит узгоджує часовий бюджет, CSRF, доступ і типізовані помилки.
 export async function request<T = unknown>(
   path: string,
   { method = 'GET', body, signal, access = 'public', timeout = 12000, expectedOwner }: Options = {},
@@ -66,6 +68,7 @@ export async function request<T = unknown>(
   }, timeout);
   try {
     const headers: Record<string, string> = { Accept: 'application/json' };
+    // Змінювальні запити передають CSRF-токен із поточного контексту автентифікації.
     if (method !== 'GET') {
       const token = await csrf();
       headers['X-CSRF-TOKEN'] = token.requestToken;
@@ -120,6 +123,7 @@ export async function request<T = unknown>(
         data?.errors || {},
       );
     }
+    // Відповідь приватного запиту додатково звіряється з очікуваним власником даних.
     if (expectedOwner && response.headers.get('X-Meteo-UserId') !== expectedOwner) {
       window.dispatchEvent(new Event('sessionexpired'));
       throw new ApiError(
@@ -130,6 +134,7 @@ export async function request<T = unknown>(
     }
     return data as T;
   } catch (error) {
+    // Явне скасування, тайм-аут і мережева помилка мають окремі клієнтські стани.
     if (signal?.aborted) throw new DOMException('Запит скасовано', 'AbortError');
     if (timedOut) throw new ApiError('Час очікування вичерпано. Спробуйте ще раз.', 0, 'timeout');
     if (error instanceof ApiError) throw error;
@@ -139,6 +144,7 @@ export async function request<T = unknown>(
     signal?.removeEventListener('abort', abort);
   }
 }
+// Відома помилка перетворюється на повідомлення без виведення довільних деталей відповіді.
 export function errorMessage(cause: unknown) {
   const error =
     cause instanceof ApiError ? cause : new ApiError(cause instanceof Error ? cause.message : '');

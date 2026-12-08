@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { account, logout, storageAvailable } from './session';
+// Повідомлення сеансу відображає причину завершення та стан незавершеного виходу.
 export function SessionNotice() {
   const [reason, setReason] = useState(''),
     [pending, setPending] = useState(account.pendingLogout),

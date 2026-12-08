@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// MET-дані відокремлюють миттєві показники від категорій погоди за часовими періодами.
 public sealed class MetNorwayMapper(
     WeatherNormalizer normalizer,
     TimeProvider clock,
@@ -56,6 +57,7 @@ public sealed class MetNorwayMapper(
             map.Add(point);
             if (data.ValueKind != JsonValueKind.Object)
                 continue;
+            // Періодні категорії MET зберігаються окремо від миттєвих показників.
             foreach (var period in data.EnumerateObject())
             {
                 if (

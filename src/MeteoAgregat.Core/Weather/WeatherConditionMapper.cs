@@ -1,5 +1,6 @@
 namespace MeteoAgregat.Core.Weather;
 
+// Коди метеорологічних джерел зводяться до спільних категорій погодних умов.
 public static class WeatherConditionMapper
 {
     public static WeatherCondition FromWeatherApi(int code) =>
@@ -63,6 +64,7 @@ public static class WeatherConditionMapper
             _ => WeatherCondition.Unknown,
         };
 
+    // Символьний код MET розбирається разом із суфіксом освітленості та ознакою грози.
     public static (WeatherCondition Condition, bool? IsDay, string? SafeCode) FromMetNorway(string? code)
     {
         if (code is null || code.Length > 64)
@@ -94,6 +96,7 @@ public static class WeatherConditionMapper
         if (thunder)
             stem = stem[..^10];
 
+        // Особливі написання MET узгоджуються перед вилученням ознак інтенсивності опадів.
         if (stem is "lightssleetshowers" or "lightssnowshowers")
             stem = "lights" + stem[7..];
         if (stem.EndsWith("showers", StringComparison.Ordinal))

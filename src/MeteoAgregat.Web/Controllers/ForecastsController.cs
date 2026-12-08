@@ -9,6 +9,7 @@ namespace MeteoAgregat.Web.Controllers;
 [Route("api/forecasts")]
 [EnableRateLimiting("forecasts")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+// Контролер видає прогноз підтвердженої локації через публічний HTTP-контракт.
 public sealed class ForecastsController(IForecastService forecasts, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
@@ -87,6 +88,7 @@ public sealed record ForecastResponse(
     public IReadOnlyList<SolarDay> SolarDays { get; init; } = [];
     public IReadOnlyList<DateTimeOffset> TodaySlots { get; init; } = [];
 
+    // HTTP-представлення зберігає походження показників і додає час видачі відповіді.
     public static ForecastResponse From(ForecastPacket p, DateTimeOffset servedAt)
     {
         var l = p.Location.Location;

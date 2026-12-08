@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { tokens } from './tokens';
 
+// Пізні правила каскаду уточнюють стани профілю, шкали часу й атрибуції.
 globalStyle('.geocoding-credit', {
   fontSize: '.65rem',
   color: tokens.color.muted,

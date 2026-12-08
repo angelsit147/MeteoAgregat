@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { tokens } from './tokens';
 
+// Адаптивні правила послідовно уточнюють геометрію прогнозу для різної ширини вікна.
 globalStyle('.page-shell', {
   '@media': {
     [tokens.media.wide]: {

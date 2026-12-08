@@ -7,6 +7,7 @@ namespace MeteoAgregat.Infrastructure.Identity;
 
 internal static class AccountDatabase
 {
+    // Блокування оновлення утримується транзакцією для узгодження операцій облікового запису.
     public static Task<ApplicationUser?> LockEmail(MeteoDbContext db, string normalized, CancellationToken token) =>
         db
             .Users.FromSqlInterpolated(
@@ -19,6 +20,7 @@ internal static class AccountDatabase
             .Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={id}")
             .SingleOrDefaultAsync(token);
 
+    // Помилки SQL і конкурентних змін переводяться до типізованих облікових відмов.
     public static async Task<T> Guard<T>(Func<Task<T>> work)
     {
         try

@@ -21,10 +21,12 @@ const labels: Record<string, string> = {
   confirmPassword: 'Повторіть пароль',
 };
 
+// Початкові параметри форми узгоджують маршрут повернення та посилання відновлення.
 export function prepareAuth(page: AuthPage) {
   const query = new URLSearchParams(location.search);
   const reset =
     page === 'reset-password' ? { email: query.get('email'), token: query.get('token') } : null;
+  // Параметри відновлення вилучаються з адресного рядка після читання в пам’ять.
   if (reset) history.replaceState(null, '', '/reset-password.html');
   return {
     page,
@@ -35,6 +37,7 @@ export function prepareAuth(page: AuthPage) {
     returning: query.has('returnUrl'),
   };
 }
+// Спільна форма керує валідацією й асинхронними станами облікових операцій.
 export function AuthForm({
   page,
   reset,
@@ -150,6 +153,7 @@ export function AuthForm({
       : forgot
         ? ['email']
         : ['newPassword', 'confirmPassword'];
+  // Надсилання використовує поточні дані форми та захисні параметри серверного API.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -165,6 +169,7 @@ export function AuthForm({
     const revision = emailRevision.current;
     const submittedEmail = (form.current?.elements.namedItem('email') as HTMLInputElement | null)
       ?.value;
+    // Результат відновлення пароля прив’язується до адреси та покоління запиту.
     const isCurrent = () =>
       !forgot ||
       (revision === emailRevision.current &&
@@ -263,6 +268,7 @@ export function AuthForm({
         setMessage('Пароль змінено. Попередні сесії відкликано. Увійдіть із новим паролем.');
       }
     } catch (error) {
+      // Обмеження повторного запиту зберігається навіть для застарілої відповіді.
       if (!isCurrent()) {
         const stale = error as { status?: number; retryAfter?: number };
         if (stale.status === 429 && stale.retryAfter)
@@ -297,6 +303,7 @@ export function AuthForm({
       );
       if (e.status === 429 && e.retryAfter) setCooldown(Date.now() + e.retryAfter * 1000);
     } finally {
+      // Після завершення запиту парольні поля й стан їх видимості очищуються.
       for (const key of ['password', 'newPassword', 'confirmPassword']) {
         const input = element.elements.namedItem(key) as HTMLInputElement | null;
         if (input) input.value = '';
@@ -516,6 +523,7 @@ export function AuthForm({
     </>
   );
 }
+// Політика пароля перевіряється на придатність до побудови клієнтських підказок.
 function validPolicy(policy: PasswordPolicy) {
   return (
     policy &&

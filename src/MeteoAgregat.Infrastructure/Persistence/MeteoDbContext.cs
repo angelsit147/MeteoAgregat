@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeteoAgregat.Infrastructure.Persistence;
 
+// Єдиний EF-контекст об’єднує Identity, персональні дані та погодні сховища.
 public sealed class MeteoDbContext(DbContextOptions<MeteoDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
@@ -28,6 +29,7 @@ public sealed class MeteoDbContext(DbContextOptions<MeteoDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        // Конфігурації сутностей доповнюють базову модель Identity індексами й обмеженнями.
         builder.ApplyConfigurationsFromAssembly(typeof(MeteoDbContext).Assembly);
     }
 }

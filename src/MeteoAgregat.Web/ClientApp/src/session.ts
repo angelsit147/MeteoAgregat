@@ -22,6 +22,7 @@ try {
   available = false;
 }
 export const storageAvailable = () => available;
+// Спільний стан вкладки відокремлює приватний профіль від гостьових даних браузера.
 export const account: {
   user: User | null;
   profile: Profile | null;
@@ -34,6 +35,7 @@ let channel: BroadcastChannel | undefined;
 try {
   channel = new BroadcastChannel('meteo.identity');
 } catch {}
+// Незавершений вихід блокує приватні запити також після перезавантаження сторінки.
 function pendingFlag(value: boolean) {
   account.pendingLogout = value;
   blockPrivateRequests(value);
@@ -60,6 +62,7 @@ export function clearAccount(reason = '') {
 }
 export async function loadAccount() {
   if (account.pendingLogout) return null;
+  // Покоління стану входу відсіює відповіді, отримані після зміни користувача.
   const current = ++epoch;
   try {
     const user = await request<User>('/api/auth/me', { access: 'optional' });
@@ -88,6 +91,7 @@ export async function loadAccount() {
     return null;
   }
 }
+// Одиниця температури зберігається у версіонованих налаштуваннях поточного користувача.
 export async function saveUnit(unit: Unit) {
   if (!account.user || !account.profile) return;
   const owner = account.user.userId;
@@ -141,6 +145,7 @@ async function refreshSettings() {
       );
   }
 }
+// Зміна обраного виконується для поточного власника через ідемпотентні HTTP-операції.
 export async function setFavorite(
   locationId: string,
   saved: boolean,
@@ -213,6 +218,7 @@ window.addEventListener('sessionexpired', () => {
   blockPrivateRequests(account.pendingLogout);
   clearAccount('Сесію завершено. Увійдіть знову, щоб працювати з особистими даними.');
 });
+// Приватний стан приховується до підтвердження завершення сеансу сервером.
 export async function logout() {
   pendingFlag(true);
   clearAccount('Приватні дані приховано. Завершуємо вихід…');
@@ -235,6 +241,7 @@ export function completeIdentityChange() {
   clearCsrf();
   announceIdentity();
 }
+// Між вкладками передається сигнал зміни, а приватні дані перечитуються із сервера.
 channel?.addEventListener('message', (event) => {
   if (event.data?.type === 'settings') void refreshSettings();
   if (event.data?.type === 'favorites') void refreshFavorites();
@@ -249,6 +256,7 @@ channel?.addEventListener('message', (event) => {
 });
 let lastActivity = 0,
   activityBusy = false;
+// Сеанс подовжують лише довірені дії користувача з обмеженою частотою запитів.
 async function interaction(event: Event) {
   if (
     !(event.target instanceof Element) ||
@@ -272,6 +280,7 @@ async function interaction(event: Event) {
 }
 document.addEventListener('pointerdown', interaction, { passive: true });
 document.addEventListener('keydown', interaction);
+// Фонова перевірка чинності сеансу не замінює явний запит активності.
 async function verifySession() {
   if (!account.user || account.pendingLogout || document.visibilityState !== 'visible') return;
   const owner = account.user.userId;

@@ -24,6 +24,7 @@ public enum ForecastSaveResult
 
 public sealed class ForecastStoreException() : Exception("Forecast cache unavailable.");
 
+// Контракт кешу передає пакет зі строком актуальності та явний результат збереження.
 public interface IForecastStore
 {
     Task<StoredForecast?> ReadAsync(ForecastCacheKey key, CancellationToken cancellationToken);

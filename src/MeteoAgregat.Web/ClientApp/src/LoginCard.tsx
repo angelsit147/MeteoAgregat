@@ -1,4 +1,5 @@
 import { AuthForm, type prepareAuth } from './AuthForm';
+// Сторінка входу пов’язує спільну форму з реєстрацією та відновленням доступу.
 export function LoginCard(props: ReturnType<typeof prepareAuth>) {
   return (
     <>

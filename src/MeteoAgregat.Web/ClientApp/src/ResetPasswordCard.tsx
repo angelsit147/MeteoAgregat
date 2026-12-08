@@ -1,4 +1,5 @@
 import { AuthForm, type prepareAuth } from './AuthForm';
+// Сторінка нового пароля використовує спільну форму з параметрами посилання відновлення.
 export function ResetPasswordCard(props: ReturnType<typeof prepareAuth>) {
   return (
     <>

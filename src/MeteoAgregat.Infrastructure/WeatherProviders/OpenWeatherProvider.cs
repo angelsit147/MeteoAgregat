@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Адаптер OpenWeather отримує п’ятиденну серію для перетворення до спільної моделі.
 public sealed class OpenWeatherProvider(
     HttpClient client,
     WeatherHttp http,
@@ -16,6 +17,7 @@ public sealed class OpenWeatherProvider(
 
     public ProviderCapabilities Capabilities => WeatherCapabilities.OpenWeather;
 
+    // Налаштований ключ і координати використовуються через спільний HTTP-виконавець.
     public Task<ProviderResult> GetForecastAsync(WeatherRequest request, CancellationToken cancellationToken) =>
         runner.RunAsync(
             Id,

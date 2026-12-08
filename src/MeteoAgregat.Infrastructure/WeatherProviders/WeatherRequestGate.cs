@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Обмежувач узгоджує чергу, інтервали й паузи повторних запитів для кожного джерела.
 public sealed class WeatherRequestGate(TimeProvider clock, IOptions<WeatherHttpOptions> options) : IDisposable
 {
     private sealed class State
@@ -30,6 +31,7 @@ public sealed class WeatherRequestGate(TimeProvider clock, IOptions<WeatherHttpO
         var entered = false;
         try
         {
+            // Черга й мінімальний інтервал запитів обмежуються окремо для кожного джерела.
             await state.Semaphore.WaitAsync(cancellationToken);
             entered = true;
             if (clock.GetUtcNow() < state.RetryAt)
@@ -80,6 +82,7 @@ public sealed class WeatherRequestGate(TimeProvider clock, IOptions<WeatherHttpO
             .AddSeconds(options.Value.BackoffSeconds)
             .AddMilliseconds(Random.Shared.Next(options.Value.BackoffJitterMs + 1));
         var until = retryAt > clock.GetUtcNow() ? retryAt.Value : fallback;
+        // Нові обмеження повтору можуть подовжити чинну паузу, але не скоротити її.
         if (until > state.RetryAt)
         {
             state.RetryAt = until;

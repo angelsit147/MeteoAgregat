@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure;
 
+// Композиція інфраструктури поєднує SQL, геокодування, прогнозування та облікові записи.
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -24,6 +25,7 @@ public static class DependencyInjection
             .BindConfiguration("Database")
             .Configure(o => o.ConnectionString = configuration.GetConnectionString("MeteoAgregat"))
             .ValidateOnStart();
+        // Контекст БД створюється в області залежностей із налаштованими SQL-обмеженнями.
         services.AddDbContext<MeteoDbContext>(
             (provider, builder) =>
             {
@@ -86,6 +88,7 @@ public static class DependencyInjection
         services.AddSingleton<ForecastCacheKeyFactory>();
         services.AddSingleton<ForecastCachePolicy>();
         services.AddSingleton<IForecastStore, ForecastStore>();
+        // Спільний координатор оновлень також бере участь у завершенні роботи застосунку.
         services.AddSingleton<ForecastRefreshCoordinator>();
         services.AddHostedService(p => p.GetRequiredService<ForecastRefreshCoordinator>());
         services.AddHostedService<CleanupService>();

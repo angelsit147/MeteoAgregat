@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace MeteoAgregat.Infrastructure.Persistence.Configurations;
 
+// Модель користувача доповнює Identity унікальністю пошти та версією прийнятих умов.
 internal sealed class UserConfiguration : IEntityTypeConfiguration<ApplicationUser>
 {
     public void Configure(EntityTypeBuilder<ApplicationUser> b)
@@ -22,6 +23,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<ApplicationUs
     }
 }
 
+// Налаштування контролюють версію рядка; видалення профілю не видаляє спільну локацію.
 internal sealed class SettingsConfiguration : IEntityTypeConfiguration<UserSettings>
 {
     public void Configure(EntityTypeBuilder<UserSettings> b)
@@ -38,6 +40,7 @@ internal sealed class SettingsConfiguration : IEntityTypeConfiguration<UserSetti
     }
 }
 
+// Складений ключ унеможливлює повторне збереження локації одним користувачем.
 internal sealed class FavoriteConfiguration : IEntityTypeConfiguration<FavoriteLocation>
 {
     public void Configure(EntityTypeBuilder<FavoriteLocation> b)
@@ -48,6 +51,7 @@ internal sealed class FavoriteConfiguration : IEntityTypeConfiguration<FavoriteL
     }
 }
 
+// Окремі індекси узгоджують ідентичність локації за джерелом або лише за координатами.
 internal sealed class LocationConfiguration : IEntityTypeConfiguration<Location>
 {
     public void Configure(EntityTypeBuilder<Location> b)

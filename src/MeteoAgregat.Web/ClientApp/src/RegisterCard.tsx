@@ -1,4 +1,5 @@
 import { AuthForm, type prepareAuth } from './AuthForm';
+// Сторінка реєстрації використовує спільну форму зі збереженням маршруту повернення.
 export function RegisterCard(props: ReturnType<typeof prepareAuth>) {
   return (
     <>

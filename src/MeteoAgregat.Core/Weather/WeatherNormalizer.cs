@@ -14,6 +14,7 @@ public sealed class WeatherNormalizationOptions
 
 public readonly record struct NormalizedValue(double? Value, MetricQuality Quality);
 
+// Перетворення одиниць виконуються окремо від перевірки якості та фізичних меж.
 public static class UnitConverter
 {
     public static double KelvinToCelsius(double value) => value - 273.15;
@@ -33,15 +34,18 @@ public static class UnitConverter
     public static double MilesToMetres(double value) => value * 1609.344;
 }
 
+// Нормалізатор повертає нормалізоване значення та статус його якості.
 public sealed class WeatherNormalizer(WeatherNormalizationOptions limits)
 {
     public NormalizedValue Normalize(double? raw, WeatherMetric metric, string? unit, bool invalid = false)
     {
+        // Некоректне значення відрізняється від відсутнього показника.
         if (invalid || raw.HasValue && !double.IsFinite(raw.Value))
             return new(null, MetricQuality.Invalid);
         if (raw is null)
             return new(null, MetricQuality.Missing);
         var value = raw.Value;
+        // Показники приводяться до канонічних одиниць перед перевіркою допустимого діапазону.
         double? converted = (metric, unit?.Trim().ToLowerInvariant()) switch
         {
             (WeatherMetric.Temperature or WeatherMetric.FeelsLike, "°c" or "c" or "celsius") => value,
@@ -65,6 +69,7 @@ public sealed class WeatherNormalizer(WeatherNormalizationOptions limits)
         };
         if (converted is null)
             return new(null, MetricQuality.UnknownUnit);
+        // Фізичні межі перевіряються після перетворення одиниць вимірювання.
         var (min, max) = metric switch
         {
             WeatherMetric.Temperature => (limits.MinTemperatureC, limits.MaxTemperatureC),

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Forecasting;
 
+// Ключ прогнозу пов’язує ідентичність місця з алгоритмом і конфігурацією джерел.
 public sealed class ForecastCacheKeyFactory(
     IOptions<ForecastCacheOptions> options,
     IOptions<OpenMeteoOptions> meteo,
@@ -18,6 +19,7 @@ public sealed class ForecastCacheKeyFactory(
     IOptions<WeatherNormalizationOptions> normalization
 )
 {
+    // Версія конфігурації враховує доступність джерел без включення самих секретів.
     public string ProviderVersion =>
         Convert.ToHexString(
             SHA256.HashData(
@@ -37,6 +39,7 @@ public sealed class ForecastCacheKeyFactory(
         string algorithm = ForecastPacket.AlgorithmVersion
     )
     {
+        // Ключ кешу розрізняє координати, часову зону, місцеву дату й версію алгоритму.
         var canonical = IanaTimeZone.Validate(zone);
         DateOnly? day = canonical is null
             ? null

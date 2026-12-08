@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace MeteoAgregat.Infrastructure.Persistence.Configurations;
 
+// SQL-модель пакета контролює унікальність ключа, метадані та межі строку актуальності.
 internal sealed class SnapshotConfiguration : IEntityTypeConfiguration<ForecastSnapshot>
 {
     public void Configure(EntityTypeBuilder<ForecastSnapshot> b)
@@ -44,6 +45,7 @@ internal sealed class SnapshotConfiguration : IEntityTypeConfiguration<ForecastS
     }
 }
 
+// Точки пакета мають унікальні часові мітки та nullable-показники з фізичними межами.
 internal sealed class PointConfiguration : IEntityTypeConfiguration<ForecastPoint>
 {
     public void Configure(EntityTypeBuilder<ForecastPoint> b)
@@ -75,6 +77,7 @@ internal sealed class PointConfiguration : IEntityTypeConfiguration<ForecastPoin
     }
 }
 
+// Кеш відповіді джерела розрізняє версію API, координати й висоту та перевіряє метадані.
 internal sealed class ProviderCacheConfiguration : IEntityTypeConfiguration<ProviderResponseCache>
 {
     public void Configure(EntityTypeBuilder<ProviderResponseCache> b)

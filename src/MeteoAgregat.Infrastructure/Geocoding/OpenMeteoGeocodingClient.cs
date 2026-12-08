@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Geocoding;
 
+// Адаптер геокодування отримує й ранжує населені пункти за пошуковим текстом.
 public sealed class OpenMeteoGeocodingClient(
     HttpClient http,
     GeocodingCache cache,
@@ -23,6 +24,7 @@ public sealed class OpenMeteoGeocodingClient(
         PropertyNameCaseInsensitive = true,
     };
 
+    // Пошук поєднує короткочасний кеш, відбір кандидатів і обмежений резервний запит.
     public async Task<IReadOnlyList<LocationCandidate>> SearchAsync(
         string query,
         int limit,
@@ -36,10 +38,12 @@ public sealed class OpenMeteoGeocodingClient(
         if (cache.TryGet(key, out var cached))
             return cached;
         var started = Stopwatch.GetTimestamp();
+        // Запас кандидатів потрібний для відбору населених пунктів і усунення повторів.
         var candidateCount = Math.Clamp(limit * 5, 30, 50);
         TimeSpan Remaining() => TimeSpan.FromSeconds(options.Value.TimeoutSeconds) - Stopwatch.GetElapsedTime(started);
         var results = await Candidates(query, candidateCount, Remaining(), cancellationToken);
 
+        // За відсутності релевантної назви допускається один пошук із транслітерацією.
         var complete = true;
         if (
             !results.Any(x => !x.District && UkrainianSearchText.MatchRank(x.Location.Name, query) <= 1)
@@ -57,6 +61,7 @@ public sealed class OpenMeteoGeocodingClient(
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        // Релевантність назви та пріоритет цілого населеного пункту визначають порядок підказок.
         IReadOnlyList<LocationCandidate> ranked = results
             .OrderBy(x => UkrainianSearchText.MatchRank(x.Location.Name, query))
             .ThenBy(x => x.District)
@@ -107,6 +112,7 @@ public sealed class OpenMeteoGeocodingClient(
 
     private sealed record SearchCandidate(LocationCandidate Location, bool District);
 
+    // Повторне читання за зовнішнім ідентифікатором підтверджує дані вибраної підказки.
     public async Task<LocationCandidate?> GetAsync(string externalId, CancellationToken cancellationToken)
     {
         using var body = await DownloadAsync(
@@ -118,6 +124,7 @@ public sealed class OpenMeteoGeocodingClient(
         return Map(body.RootElement, externalId);
     }
 
+    // HTTP-відповідь перевіряється в межах строку, дозволеного розміру та формату JSON.
     private async Task<JsonDocument?> DownloadAsync(
         string path,
         CancellationToken cancellationToken,
@@ -150,6 +157,7 @@ public sealed class OpenMeteoGeocodingClient(
             if (response.Content.Headers.ContentLength > options.Value.MaxResponseBytes)
                 throw new LocationException(LocationError.InvalidProviderResponse);
 
+            // Обсяг відповіді обмежується до розбору JSON незалежно від Content-Length.
             await response.Content.LoadIntoBufferAsync(options.Value.MaxResponseBytes, timeout.Token);
             var bytes = await response.Content.ReadAsByteArrayAsync(timeout.Token);
             var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
@@ -168,6 +176,7 @@ public sealed class OpenMeteoGeocodingClient(
                 return null;
             throw new LocationException(LocationError.InvalidProviderResponse);
         }
+        // Скасування клієнтом відрізняється від вичерпання часу геокодування.
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             outcome = "client_canceled";
@@ -252,6 +261,7 @@ public sealed class OpenMeteoGeocodingClient(
                 throw new LocationException(LocationError.InvalidProviderResponse);
             }
 
+            // До підказок входять населені пункти, а не довільні географічні об’єкти.
             if (!value.FeatureCode.StartsWith("PPL", StringComparison.Ordinal))
                 return null;
             return new(

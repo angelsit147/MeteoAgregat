@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders.MetCaching;
 
+// Кеш MET координує HTTP-перевірку, збережений стан і дозволений час наступної спроби.
 public sealed class MetResponseCache(
     IMetResponseStore store,
     WeatherHttp http,
@@ -38,6 +39,7 @@ public sealed class MetResponseCache(
         var entered = false;
         try
         {
+            // Операції MET серіалізуються в межах процесу для узгодження збережених обмежень.
             await serial.WaitAsync(cancellationToken);
             entered = true;
             return await GetSerialAsync(request, client, userAgent, cancellationToken);
@@ -72,6 +74,7 @@ public sealed class MetResponseCache(
         }
 
         var now = clock.GetUtcNow();
+        // Незавершений попередній запит потребує відновлення стану без сліпого повтору.
         if (entry?.RequestPending == true)
             throw new WeatherProviderException(ProviderFailure.CacheRecoveryRequired);
         if (entry is not null)
@@ -115,6 +118,7 @@ public sealed class MetResponseCache(
             return ToResult(entry, request, fromMemory ? WeatherTransport.MemoryCache : WeatherTransport.SqlCache);
         }
 
+        // Прострочене тіло не використовується до дозволеного часу нового запиту.
         if (entry?.NextAllowedAtUtc > now)
             throw new WeatherProviderException(
                 entry.LastFailure == ProviderFailure.None ? ProviderFailure.RefreshDeferred : entry.LastFailure,
@@ -123,6 +127,7 @@ public sealed class MetResponseCache(
             );
         EnsureSlot(key);
         var baseline = entry ?? new MetCacheEntry(key);
+        // Маркер незавершеного запиту зберігається до фактичного звернення до MET.
         var marker = baseline with
         {
             RequestPending = true,
@@ -179,6 +184,7 @@ public sealed class MetResponseCache(
                 );
             if (protocolReason is not null)
                 throw new WeatherProviderException(ProviderFailure.CacheProtocolError, h.Status);
+            // Відповідь 304 підтверджує лише вже наявне придатне представлення.
             if (h.Status == 304)
             {
                 if (!bodyUsable || baseline.LastModified is null)
@@ -347,6 +353,7 @@ public sealed class MetResponseCache(
         );
     }
 
+    // Час повтору є максимумом мінімального інтервалу, Expires і попередніх обмежень.
     private DateTimeOffset NextAllowed(DateTimeOffset reference, DateTimeOffset? expires, DateTimeOffset previous)
     {
         var interval = TimeSpan.FromMinutes(options.Value.MinimumRequestIntervalMinutes);
@@ -354,6 +361,7 @@ public sealed class MetResponseCache(
         return new[] { minimum, expires ?? DateTimeOffset.MinValue, previous }.Max();
     }
 
+    // Збережене тіло повторно проходить нормалізацію для перевірки його придатності.
     private bool HasUsableBody(MetCacheEntry entry, WeatherRequest request)
     {
         if (!entry.HasCompatibleBody)
@@ -396,6 +404,7 @@ public sealed class MetResponseCache(
         if (memory.ContainsKey(key) || memory.Count < options.Value.MaxEntries)
             return;
         var now = clock.GetUtcNow();
+        // Витісняється лише збережений запис без незавершеного запиту й активної паузи.
         var candidate = memory
             .Where(x => x.Value.Persisted && !x.Value.RequestPending && x.Value.NextAllowedAtUtc <= now)
             .OrderBy(x => x.Value.LastAccessedAtUtc)

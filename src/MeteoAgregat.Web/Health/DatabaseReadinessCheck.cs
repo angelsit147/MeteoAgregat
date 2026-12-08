@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Web.Health;
 
+// Готовність БД перевіряється в окремому часовому бюджеті без розкриття деталей помилки.
 public sealed class DatabaseReadinessCheck(MeteoDbContext database, IOptions<DatabaseOptions> options) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -21,6 +22,7 @@ public sealed class DatabaseReadinessCheck(MeteoDbContext database, IOptions<Dat
         {
             if (!await database.Database.CanConnectAsync(timeout.Token))
                 return HealthCheckResult.Unhealthy("Database is unavailable.");
+            // Готовність вимагає доступної БД і застосування всіх наявних міграцій.
             var pending = await database.Database.GetPendingMigrationsAsync(timeout.Token);
             return pending.Any()
                 ? HealthCheckResult.Unhealthy("Database migrations are pending.")

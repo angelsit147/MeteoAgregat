@@ -2,6 +2,7 @@ import { metricMeaning } from './metricMeaning';
 import { InfoPopover } from '../InfoPopover';
 import { providerNames, metricState, number, temperature } from '../weather/model';
 import type { Chance, Point, Unit } from './types';
+// Довідка пояснює фізичний зміст показника без оцінювання точності прогнозу.
 export function Source({ title, details = [] }: { title: string; details?: string[] }) {
   const explanations: Record<string, string> = {
     Температура: 'Розрахункова температура повітря, а не вимірювання термометра у вашому місці.',
@@ -29,6 +30,7 @@ export function Source({ title, details = [] }: { title: string; details?: strin
   );
 }
 
+// Імовірність опадів показується разом із видом події та часовим періодом.
 export function Probability({
   chance,
   zone,
@@ -90,9 +92,11 @@ export function Probability({
     </div>
   );
 }
+// Назва показника узгоджується з різними контрактами модельних і прогнозних точок.
 export function metric(point: Point, past: boolean, key: string) {
   return point.metrics?.[past ? key[0].toUpperCase() + key.slice(1) : key];
 }
+// Значення, причина його відсутності та словесна характеристика формуються узгоджено.
 export function WeatherMetric({
   point,
   past,
@@ -132,6 +136,7 @@ export function WeatherMetric({
   );
 }
 
+// Детальна панель використовує спільні форматери й обрану одиницю температури.
 export function Details({
   point,
   past,

@@ -21,6 +21,7 @@ export function placeLabel(label: LocationLabel) {
   return [label.name, label.adminRegion, country].filter(Boolean).join(', ');
 }
 
+// Діалог дозволяє прийняти або відхилити визначене місце до зміни поточного прогнозу.
 export function LocationConfirmation({
   proposal,
   cancel,
@@ -49,6 +50,7 @@ export function LocationConfirmation({
       aria-describedby="locationConfirmationDescription"
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
+        // Клавіатурний фокус утримується серед доступних дій діалогу підтвердження.
         const controls = dialog.current!.querySelectorAll<HTMLElement>(
           'button:not(:disabled), a[href]',
         );

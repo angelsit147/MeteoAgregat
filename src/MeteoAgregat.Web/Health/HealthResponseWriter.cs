@@ -2,6 +2,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace MeteoAgregat.Web.Health;
 
+// HTTP-відповідь перевірки працездатності містить підсумкові статуси та не кешується.
 internal static class HealthResponseWriter
 {
     public static Task WriteAsync(HttpContext context, HealthReport report)

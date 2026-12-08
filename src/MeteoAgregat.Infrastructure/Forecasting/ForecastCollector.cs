@@ -14,6 +14,7 @@ public sealed class ForecastOptions
     public int ProcessingReserveMilliseconds { get; set; } = 500;
 }
 
+// Збирач координує чотири адаптери та передає доступні результати алгоритму агрегації.
 public sealed class ForecastCollector(
     IConfirmedLocationReader locations,
     IEnumerable<IWeatherProvider> providers,
@@ -27,6 +28,7 @@ public sealed class ForecastCollector(
 
     private static IWeatherProvider[] Validate(IEnumerable<IWeatherProvider> providers)
     {
+        // Кожне метеорологічне джерело має бути зареєстроване рівно один раз.
         var list = providers.OrderBy(p => p.Id).ToArray();
         if (
             list.Select(p => p.Id).Distinct().Count() != list.Length
@@ -36,6 +38,7 @@ public sealed class ForecastCollector(
         return list;
     }
 
+    // Підтверджена локація та часовий бюджет визначають збір і формування нового пакета.
     public async Task<ForecastPacket> GetAsync(
         Guid locationId,
         CancellationToken cancellationToken,
@@ -75,6 +78,7 @@ public sealed class ForecastCollector(
 
             if (location is null)
                 throw new ForecastException(ForecastError.NotFound);
+            // Резерв часу на агрегацію вилучається зі спільного бюджету запиту.
             var remaining =
                 total
                 - clock.GetElapsedTime(tick)
@@ -92,6 +96,7 @@ public sealed class ForecastCollector(
             );
             var request = new WeatherRequest(location.Location.Coordinates);
             var collectionTick = clock.GetTimestamp();
+            // Запити до всіх джерел запускаються паралельно зі спільним строком завершення.
             var tasks = sources
                 .Select(p => FetchAsync(p, request, collectionTick, budget, collection.Token, cancellationToken))
                 .ToArray();
@@ -106,6 +111,7 @@ public sealed class ForecastCollector(
                 await collection.CancelAsync();
 
                 Observe(all);
+                // Після вичерпання часу зберігаються вже отримані результати джерел.
                 results = new ProviderResult[sources.Length];
                 for (var i = 0; i < tasks.Length; i++)
                 {
@@ -146,6 +152,7 @@ public sealed class ForecastCollector(
         }
     }
 
+    // Відмова окремого адаптера повертається як результат без втрати відповідей інших джерел.
     private async Task<ProviderResult> FetchAsync(
         IWeatherProvider provider,
         WeatherRequest request,
@@ -176,6 +183,7 @@ public sealed class ForecastCollector(
         }
     }
 
+    // Помилки задач, що завершилися після припинення очікування, також спостерігаються.
     private void Observe(Task task) =>
         _ = task.ContinueWith(
             t =>

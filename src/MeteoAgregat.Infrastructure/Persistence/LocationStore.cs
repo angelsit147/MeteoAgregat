@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeteoAgregat.Infrastructure.Persistence;
 
+// Сховище підтверджує й повторно використовує спільні записи локацій у SQL.
 public sealed class LocationStore(MeteoDbContext database, TimeProvider clock)
     : ILocationStore,
         IConfirmedLocationReader
@@ -70,6 +71,7 @@ public sealed class LocationStore(MeteoDbContext database, TimeProvider clock)
             }
             catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
             {
+                // Конфлікт одночасного додавання розв’язується читанням уже створеної локації.
                 database.Entry(entity).State = EntityState.Detached;
                 existing = await FindAsync(location, cancellationToken);
                 if (existing is null)
@@ -85,6 +87,7 @@ public sealed class LocationStore(MeteoDbContext database, TimeProvider clock)
         }
     }
 
+    // Ідентичність локації визначається зовнішнім посиланням або канонічними координатами.
     private Task<Location?> FindAsync(LocationCandidate location, CancellationToken cancellationToken) =>
         location.Provider is not null
             ? database.Locations.SingleOrDefaultAsync(

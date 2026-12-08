@@ -1,5 +1,6 @@
 namespace MeteoAgregat.Infrastructure.Persistence.Entities;
 
+// Збережений сеанс містить хеш ключа, захищений квиток і незалежні часові межі.
 public sealed class AuthTicket
 {
     public string KeyHash { get; set; } = string.Empty;
@@ -27,6 +28,7 @@ public sealed class AuthTicket
     public byte[] RowVersion { get; set; } = [];
 }
 
+// Стан одноразового відновлення зберігає дайджест токена та час його споживання.
 public sealed class PasswordResetState
 {
     public string TokenDigest { get; set; } = string.Empty;

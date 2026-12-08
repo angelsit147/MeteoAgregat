@@ -11,11 +11,13 @@ namespace MeteoAgregat.Web.Controllers;
 [Route("api/locations")]
 [EnableRateLimiting("locations")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+// HTTP-операції відокремлюють пошук, попередній підпис координат і збереження локації.
 public sealed class LocationsController(LocationService locations, IAntiforgery antiforgery) : ControllerBase
 {
     [HttpPost("preview")]
     [RequestSizeLimit(4096)]
     [ServiceFilter(typeof(AccountRequestFilter))]
+    // Попередній перегляд координат повертає підпис без створення підтвердженої локації.
     public async Task<ActionResult<LocationPreview?>> Preview(
         [FromBody] PreviewLocationRequest request,
         [FromServices] LocationPreviewService preview,
@@ -26,6 +28,7 @@ public sealed class LocationsController(LocationService locations, IAntiforgery 
     }
 
     [HttpGet("search")]
+    // Пошукові підказки перетворюються до публічного HTTP-контракту.
     public async Task<ActionResult<IReadOnlyList<LocationResponse>>> Search(
         [FromQuery] string? q,
         [FromQuery] int limit = 10,
@@ -45,6 +48,7 @@ public sealed class LocationsController(LocationService locations, IAntiforgery 
 
     [HttpPost("resolve")]
     [RequestSizeLimit(4096)]
+    // Підтверджена локація зберігається лише після перевірки захисного токена запиту.
     public async Task<ActionResult<LocationResponse>> Resolve(
         [FromBody] ResolveLocationRequest request,
         CancellationToken cancellationToken

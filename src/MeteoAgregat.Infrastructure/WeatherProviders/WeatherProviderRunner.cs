@@ -17,6 +17,7 @@ public sealed class WeatherProviderException(
     public DateTimeOffset? RetryAt { get; } = retryAt;
 }
 
+// Виконання адаптера обмежується строком і завершується узгодженим результатом джерела.
 public sealed class WeatherProviderRunner(
     TimeProvider clock,
     IOptions<WeatherHttpOptions> options,
@@ -34,6 +35,7 @@ public sealed class WeatherProviderRunner(
         var budgetStarted = clock.GetTimestamp();
         var budget = TimeSpan.FromSeconds(options.Value.TimeoutSeconds);
         ProviderResult result;
+        // Окремий строк джерела поєднується зі скасуванням усього збору прогнозу.
         using var deadline = new CancellationTokenSource(budget, clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
@@ -51,6 +53,7 @@ public sealed class WeatherProviderRunner(
                 cancellationToken.IsCancellationRequested ? ProviderFailure.Cancelled : ProviderFailure.Timeout
             );
         }
+        // Очікувана відмова джерела перетворюється на типізований результат збору.
         catch (WeatherProviderException exception)
         {
             result = ProviderResult.Fail(id, exception.Failure, exception.Status, exception.RetryAt);

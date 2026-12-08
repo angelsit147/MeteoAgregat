@@ -60,6 +60,7 @@ globalStyle('.field input[aria-invalid=true]', {
   borderColor: '#b72e3d',
 });
 
+// Позиціювання парольного поля залишає окрему область для перемикача видимості.
 globalStyle('.password-field', {
   position: 'relative',
 });

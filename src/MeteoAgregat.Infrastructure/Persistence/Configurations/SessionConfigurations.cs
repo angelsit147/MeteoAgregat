@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace MeteoAgregat.Infrastructure.Persistence.Configurations;
 
+// Модель квитка перевіряє формат хешу, часові межі та наявність захищеного вмісту.
 internal sealed class TicketConfiguration : IEntityTypeConfiguration<AuthTicket>
 {
     public void Configure(EntityTypeBuilder<AuthTicket> b)
@@ -30,6 +31,7 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<AuthTicket>
     }
 }
 
+// Модель відновлення пов’язує дайджест токена з користувачем і часовими межами стану.
 internal sealed class ResetConfiguration : IEntityTypeConfiguration<PasswordResetState>
 {
     public void Configure(EntityTypeBuilder<PasswordResetState> b)

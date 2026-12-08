@@ -5,6 +5,7 @@ namespace MeteoAgregat.Web.Middleware;
 
 internal static class ApiErrors
 {
+    // Відповідь про помилку доповнюється кодом і traceId зі штатним резервним JSON-записом.
     public static async Task WriteAsync(HttpContext context, ProblemDetails problem)
     {
         problem.Extensions.TryAdd("traceId", Activity.Current?.Id ?? context.TraceIdentifier);

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Реєстрація облікових сервісів узгоджує Identity, SQL-сеанси та фонове надсилання листів.
 public static class AccountDependencyInjection
 {
     public static IServiceCollection AddAccounts(this IServiceCollection services)
@@ -34,6 +35,7 @@ public static class AccountDependencyInjection
             })
             .AddEntityFrameworkStores<MeteoDbContext>()
             .AddDefaultTokenProviders();
+        // Вбудовані валідатори замінюються єдиною узгодженою перевіркою Unicode-паролів.
         services.RemoveAll<IPasswordValidator<ApplicationUser>>();
         services.AddScoped<IPasswordValidator<ApplicationUser>, UnicodePasswordValidator>();
         services
@@ -49,6 +51,7 @@ public static class AccountDependencyInjection
             )
             .ValidateOnStart();
         services
+            // Строк токена Identity узгоджується з налаштованим строком відновлення пароля.
             .AddOptions<DataProtectionTokenProviderOptions>()
             .Configure<IOptions<AccountOptions>>(
                 (o, settings) => o.TokenLifespan = TimeSpan.FromMinutes(settings.Value.ResetMinutes)

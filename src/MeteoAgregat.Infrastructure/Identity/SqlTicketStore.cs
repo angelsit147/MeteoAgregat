@@ -16,6 +16,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// SQL-сховище квитків поєднує відкликання сеансу, часові межі та Data Protection.
 public sealed class SqlTicketStore(
     IServiceScopeFactory scopes,
     IDataProtectionProvider protection,
@@ -33,10 +34,12 @@ public sealed class SqlTicketStore(
     public Task<string> StoreAsync(AuthenticationTicket ticket, HttpContext context, CancellationToken token) =>
         Store(ticket, token);
 
+    // Відомості користувача переносяться в захищений серверний квиток із випадковим ключем.
     private Task<string> Store(AuthenticationTicket ticket, CancellationToken token) =>
         AccountDatabase.Guard(async () =>
         {
             var userId = UserId(ticket.Principal);
+            // Випадковий ключ сеансу передається клієнту, а в базі зберігається його хеш.
             var key = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
             var hash = Hash(key);
             var principal = new ClaimsPrincipal(ticket.Principal.Identities.Select(x => new ClaimsIdentity(x)));
@@ -57,6 +60,7 @@ public sealed class SqlTicketStore(
             };
 
             var absolute = props.ExpiresUtc!.Value;
+            // Серіалізований квиток автентифікації шифрується засобами Data Protection.
             var protectedTicket = protector.Protect(
                 TicketSerializer.Default.Serialize(new(principal, props, ticket.AuthenticationScheme))
             );
@@ -93,6 +97,7 @@ public sealed class SqlTicketStore(
     public Task<AuthenticationTicket?> RetrieveAsync(string key, HttpContext context, CancellationToken token) =>
         Retrieve(key, token);
 
+    // Сеанс відновлюється лише за чинного квитка та наявного користувача.
     private Task<AuthenticationTicket?> Retrieve(string key, CancellationToken token) =>
         AccountDatabase.Guard(async () =>
         {
@@ -107,6 +112,7 @@ public sealed class SqlTicketStore(
             AuthenticationTicket ticket;
             try
             {
+                // Квиток розшифровується лише після перевірки часових меж збереженого сеансу.
                 ticket = TicketSerializer.Default.Deserialize(protector.Unprotect(row.ProtectedTicket))!;
             }
             catch (Exception e) when (e is CryptographicException or FormatException or IOException)
@@ -140,6 +146,7 @@ public sealed class SqlTicketStore(
 
     public Task RemoveAsync(string key, HttpContext context, CancellationToken token) => Remove(key, token);
 
+    // Видалення серверного квитка робить відповідний ключ сеансу непридатним.
     private async Task Remove(string key, CancellationToken token) =>
         await AccountDatabase.Guard(async () =>
         {
@@ -149,6 +156,7 @@ public sealed class SqlTicketStore(
             return true;
         });
 
+    // Звичайне читання сеансу не подовжує його строк неактивності.
     public Task RenewAsync(string key, AuthenticationTicket ticket) => Task.CompletedTask;
 
     public Task RenewAsync(string key, AuthenticationTicket ticket, HttpContext context, CancellationToken token) =>
@@ -165,6 +173,7 @@ public sealed class SqlTicketStore(
             var now = clock.GetUtcNow();
             var idle = now - options.Value.IdleLimit(false);
             var rememberedIdle = now - options.Value.IdleLimit(true);
+            // Строк неактивності оновлюється лише явним запитом активності чинного сеансу.
             var changed = await db
                 .AuthTickets.Where(x =>
                     x.KeyHash == hash

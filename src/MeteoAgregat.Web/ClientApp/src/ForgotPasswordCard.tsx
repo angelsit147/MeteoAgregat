@@ -1,4 +1,5 @@
 import { AuthForm, type prepareAuth } from './AuthForm';
+// Запит відновлення пояснюється без підтвердження наявності облікового запису.
 export function ForgotPasswordCard(props: ReturnType<typeof prepareAuth>) {
   return (
     <>

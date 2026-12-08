@@ -7,6 +7,7 @@ using MeteoAgregat.Core.Weather;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Можливості джерел задають підтримані показники, горизонти й відомості про атрибуцію.
 public static class WeatherCapabilities
 {
     private static readonly IReadOnlySet<WeatherMetric> All = Enum.GetValues<WeatherMetric>().ToFrozenSet();
@@ -64,6 +65,7 @@ public static class WeatherCapabilities
         );
 }
 
+// Спільне відображення перевіряє координати, часові мітки та придатність точок джерела.
 internal sealed class ForecastMapping(
     WeatherProviderId id,
     ProviderCapabilities capabilities,
@@ -118,6 +120,7 @@ internal sealed class ForecastMapping(
         if (!points.ContainsKey(at))
             return false;
         Warn("duplicate_timestamp");
+        // Повторні часові мітки фіксуються для подальшого виключення неоднозначних точок.
         duplicateTimes.Add(at);
         return true;
     }
@@ -151,6 +154,7 @@ internal sealed class ForecastMapping(
             throw new WeatherProviderException(ProviderFailure.InvalidPayload);
         }
 
+        // Відстань за формулою гаверсинуса перевіряє географічну відповідність погодної сітки.
         var lat1 = (double)request.Coordinates.Latitude * Math.PI / 180;
         var lat2 = (double)grid.Latitude * Math.PI / 180;
         var dLat = lat2 - lat1;
@@ -306,6 +310,7 @@ internal sealed class PointMapping(
 
     public void Incompatible(WeatherMetric metric) => quality[metric] = MetricQuality.Incompatible;
 
+    // Гранична видимість джерела позначається нижньою межею, а не точним значенням.
     public void VisibilityCap(double cap)
     {
         if (values.GetValueOrDefault(WeatherMetric.Visibility) > cap)

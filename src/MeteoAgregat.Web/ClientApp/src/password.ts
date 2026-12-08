@@ -1,5 +1,6 @@
 import type { PasswordPolicy } from './api';
 
+// Клієнтські підказки використовують серверні правила та узгоджені Unicode-категорії.
 export function passwordChecks(value: string, policy: PasswordPolicy): [string, string, boolean][] {
   return [
     [

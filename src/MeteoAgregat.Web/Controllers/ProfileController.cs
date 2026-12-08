@@ -11,6 +11,7 @@ namespace MeteoAgregat.Web.Controllers;
 
 [ApiController, Route("api/profile"), Authorize, ServiceFilter(typeof(AccountRequestFilter))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None), RequestSizeLimit(8192)]
+// Профіль і налаштування змінюються від імені автентифікованого власника.
 public sealed class ProfileController(IProfileService profiles) : ControllerBase
 {
     [ProducesResponseType(typeof(ProfileView), 200)]
@@ -63,6 +64,7 @@ public sealed class ProfileController(IProfileService profiles) : ControllerBase
 
 [ApiController, Route("api/favorites"), Authorize, ServiceFilter(typeof(AccountRequestFilter))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None), RequestSizeLimit(1024)]
+// Власник обраних локацій визначається серверною автентифікацією.
 public sealed class FavoritesController(IFavoriteService favorites) : ControllerBase
 {
     [ProducesResponseType(typeof(IReadOnlyList<ProfileLocation>), 200)]

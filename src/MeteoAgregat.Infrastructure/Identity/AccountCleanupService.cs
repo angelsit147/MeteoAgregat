@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// Фонова служба очищує прострочені сеанси й стани відновлення з власною областю БД.
 public sealed class AccountCleanupService(
     IServiceScopeFactory scopes,
     TimeProvider clock,
@@ -30,6 +31,7 @@ public sealed class AccountCleanupService(
                 var expired = db.AuthTickets.Where(x =>
                     x.AbsoluteExpiresAtUtc <= now || x.LastActivityAtUtc <= (x.IsPersistent ? rememberedIdle : idle)
                 );
+                // Прострочені сеанси й стани відновлення видаляються обмеженими порціями.
                 var tickets = await expired.Select(x => x.KeyHash).Take(128).ToArrayAsync(stoppingToken);
                 await expired.Where(x => tickets.Contains(x.KeyHash)).ExecuteDeleteAsync(stoppingToken);
                 var resets = await db

@@ -1,5 +1,6 @@
 namespace MeteoAgregat.Core.Locations;
 
+// Ідентифікатор IANA перевіряється на придатність до системних перетворень часу.
 public static class IanaTimeZone
 {
     public static string? Validate(string? id)

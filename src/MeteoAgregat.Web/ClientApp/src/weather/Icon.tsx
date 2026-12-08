@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+// SVG-позначення будується за категорією погоди з урахуванням доступної ознаки дня.
 export function Icon({
   condition,
   isDay,
@@ -36,6 +37,7 @@ export function Icon({
     path('M40 40 C40 25 65 27 62 42 C60 50 50 48 50 59 M50 68 L50 69', '#7c96b3', 5);
     return frame();
   }
+  // За невідомої освітленості ясна погода не підміняється символом сонця або місяця.
   if (condition === 'Clear' && isDay == null) {
     draw('circle', { cx: 50, cy: 50, r: 25, fill: '#edf3fb', stroke: '#91abc9', strokeWidth: 3 });
     return frame();

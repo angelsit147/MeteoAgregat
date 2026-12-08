@@ -1,6 +1,7 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { tokens } from './tokens';
 
+// Адаптивні правила узгоджують розміщення форм і профілю на вузьких екранах.
 globalStyle('.profile-grid', {
   '@media': {
     [tokens.media.tablet]: {

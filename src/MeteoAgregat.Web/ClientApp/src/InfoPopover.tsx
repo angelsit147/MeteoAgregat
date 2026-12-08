@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+// Спливаюча довідка узгоджує відкриття, позицію та повернення клавіатурного фокуса.
 export function InfoPopover({
   title,
   label,
@@ -22,6 +23,7 @@ export function InfoPopover({
       anchor = button.current;
     if (!el?.matches(':popover-open') || !anchor) return;
     const box = anchor.getBoundingClientRect();
+    // Позиція підказки обмежується видимою областю вікна.
     el.style.left = Math.max(12, Math.min(box.left, innerWidth - el.offsetWidth - 12)) + 'px';
     el.style.top =
       Math.max(12, Math.min(box.bottom + 6, innerHeight - el.offsetHeight - 12)) + 'px';
@@ -45,6 +47,7 @@ export function InfoPopover({
     pinned.current = false;
     setExpanded(false);
   }
+  // Закриття клавішею Escape повертає фокус без повторного відкриття підказки.
   function escape(e: KeyboardEvent<HTMLElement>) {
     if (e.key === 'Escape' && expanded) {
       e.preventDefault();

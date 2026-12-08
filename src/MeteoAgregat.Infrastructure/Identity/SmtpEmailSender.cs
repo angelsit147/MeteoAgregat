@@ -6,6 +6,7 @@ using MimeKit;
 
 namespace MeteoAgregat.Infrastructure.Identity;
 
+// SMTP-відправник передає лист відновлення через TLS з обмеженим часом операції.
 public sealed class SmtpEmailSender(IOptions<EmailOptions> options, TimeProvider clock) : IEmailSender
 {
     public async Task SendResetAsync(string recipient, Uri resetLink, CancellationToken token)
@@ -44,6 +45,7 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> options, TimeProvider
             await smtp.SendAsync(message, linked.Token);
             await smtp.DisconnectAsync(true, linked.Token);
         }
+        // Вичерпання власного строку надсилання відрізняється від скасування викликачем.
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             throw new EmailDeliveryException();

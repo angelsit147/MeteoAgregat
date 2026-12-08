@@ -18,6 +18,7 @@ public sealed class LocationException(LocationError error) : Exception("Location
     public LocationError Error { get; } = error;
 }
 
+// Кандидат геокодування містить зовнішню ідентичність до підтвердження та збереження.
 public sealed record LocationCandidate(
     string? Provider,
     string? ExternalId,
@@ -33,6 +34,7 @@ public sealed record LocationRef(Guid LocationId, LocationCandidate Location);
 
 public sealed record ResolveLocationRequest(string? Provider, string? ExternalId, decimal? Lat, decimal? Lon);
 
+// Пошук і повторне отримання підказки задаються без прив’язки Core до конкретного API.
 public interface IGeocodingProvider
 {
     Task<IReadOnlyList<LocationCandidate>> SearchAsync(string query, int limit, CancellationToken cancellationToken);

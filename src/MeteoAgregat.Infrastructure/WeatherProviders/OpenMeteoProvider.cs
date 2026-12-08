@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// Адаптер Open-Meteo отримує погодинні дані й астрономію та передає їх нормалізатору.
 public sealed class OpenMeteoProvider(
     HttpClient client,
     WeatherHttp http,
@@ -16,6 +17,7 @@ public sealed class OpenMeteoProvider(
 
     public ProviderCapabilities Capabilities => WeatherCapabilities.OpenMeteo;
 
+    // Запит задає одиниці, UTC-мітки й автоматичну часову зону для подальшого узгодження.
     public Task<ProviderResult> GetForecastAsync(WeatherRequest request, CancellationToken cancellationToken) =>
         runner.RunAsync(
             Id,

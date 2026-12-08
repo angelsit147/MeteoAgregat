@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MeteoAgregat.Web.Middleware;
 
+// Винятки компонентів перетворюються на узгоджені HTTP-помилки без внутрішніх деталей.
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
@@ -15,6 +16,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         CancellationToken cancellationToken
     )
     {
+        // Для вже скасованого HTTP-запиту нове повідомлення про помилку не формується.
         if (exception is OperationCanceledException && context.RequestAborted.IsCancellationRequested)
             return true;
         if (exception is AccountException account)
@@ -154,6 +156,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             return true;
         }
 
+        // Неочікуваний виняток журналюється за типом без розкриття його повного тексту клієнту.
         var status = exception is BadHttpRequestException badRequest ? badRequest.StatusCode : 500;
 
         logger.LogError(

@@ -1,11 +1,13 @@
 namespace MeteoAgregat.Core.Weather.Aggregation;
 
+// Категорія погоди визначається голосуванням придатних джерел із вибором представника.
 public sealed class WeatherConditionVoting(WeatherNormalizer normalizer)
 {
     public ConditionConsensus Vote(IEnumerable<ConditionInput> inputs, double? consensusTemperature)
     {
         var groups = inputs.GroupBy(x => x.Provider).OrderBy(g => g.Key).ToArray();
 
+        // Суперечливі категорії одного джерела не утворюють додаткових голосів.
         var usable = groups
             .Where(g => g.Select(x => (x.Condition, x.Quality)).Distinct().Count() == 1)
             .Select(g =>
@@ -44,6 +46,7 @@ public sealed class WeatherConditionVoting(WeatherNormalizer normalizer)
                 : double.PositiveInfinity;
         }
 
+        // За рівності голосів діють близькість температури до медіани та порядок джерел.
         var selected = usable
             .Where(x => tied.Contains(x.Condition!.Value))
             .OrderBy(Distance)

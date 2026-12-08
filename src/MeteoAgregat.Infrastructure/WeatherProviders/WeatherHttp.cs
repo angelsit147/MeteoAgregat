@@ -19,6 +19,7 @@ public sealed record WeatherHttpHeaders(
 
 public sealed record WeatherHttpResponse(byte[] Body, WeatherHttpHeaders Headers, DateTimeOffset CompletedAtUtc);
 
+// Спільний HTTP-виконавець контролює заголовки актуальності, розмір і категорію відмови.
 public sealed class WeatherHttp(TimeProvider clock, WeatherRequestGate gate, IOptions<WeatherHttpOptions> options)
 {
     public async Task<WeatherHttpResponse> FetchAsync(
@@ -50,6 +51,7 @@ public sealed class WeatherHttp(TimeProvider clock, WeatherRequestGate gate, IOp
                         or HttpStatusCode.PermanentRedirect
                 )
                 {
+                    // Перенаправлення дозволені лише для обмеженого HTTPS-шляху MET Norway.
                     if (id != WeatherProviderId.MetNorway || redirects >= 3 || response.Headers.Location is null)
                         throw new WeatherProviderException(
                             ProviderFailure.UpstreamUnavailable,
@@ -154,6 +156,7 @@ public sealed class WeatherHttp(TimeProvider clock, WeatherRequestGate gate, IOp
                         fresh = null;
                     else if (expires.HasValue && date.HasValue)
                     {
+                        // Залишок актуальності враховує Date, Age, час передавання та Cache-Control.
                         var apparentAge = now > date ? now - date.Value : TimeSpan.Zero;
                         var correctedAge = age.GetValueOrDefault() + (now > started ? now - started : TimeSpan.Zero);
                         var lifetime = expires.Value - date.Value;
@@ -212,6 +215,7 @@ public sealed class WeatherHttp(TimeProvider clock, WeatherRequestGate gate, IOp
                         throw new WeatherProviderException(ProviderFailure.InvalidPayload, (int)response.StatusCode);
                     if (response.Content.Headers.ContentLength > options.Value.MaxResponseBytes)
                         throw new WeatherProviderException(ProviderFailure.ResponseTooLarge, (int)response.StatusCode);
+                    // Обмеження розміру застосовується також до відповіді без заголовка Content-Length.
                     await response.Content.LoadIntoBufferAsync(options.Value.MaxResponseBytes, cancellationToken);
                     var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
                     return new(body, headers, clock.GetUtcNow());

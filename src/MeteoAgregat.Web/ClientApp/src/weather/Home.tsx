@@ -37,6 +37,7 @@ type State = {
   network?: boolean;
 };
 type Packet = { forecast: Forecast; received: number; expires: number; accuracy?: number | null };
+// Головний компонент координує вибір місця, прогноз, історію та персональні дії.
 export function Home() {
   const [proposal, propose] = useState<LocationProposal | null>(null);
   const proposalRef = useRef<LocationProposal | null>(null);
@@ -75,6 +76,7 @@ export function Home() {
     last = useRef<Place | null>(null);
   const recovered = useRef(0),
     recoveredScopes = useRef<Record<string, number>>({});
+  // Послідовність операцій не дозволяє пізній помилці відновити вже очищене повідомлення.
   function showFailure(failure: ServiceFailure) {
     if (
       failure.sequence <= (recoveredScopes.current[failure.scope] ?? 0) ||
@@ -87,6 +89,7 @@ export function Home() {
         : { text: failure.text, kind: 'warning', transient: false, service: failure },
     );
   }
+  // Пов’язана помилка очищується після підтвердженого успіху відповідної операції.
   function recover(recovery: ServiceRecovery, server = false) {
     recoveredScopes.current[recovery.scope] = Math.max(
       recoveredScopes.current[recovery.scope] ?? 0,
@@ -108,6 +111,7 @@ export function Home() {
     geoPending.current = busy;
     setGeoBusy(busy);
   }
+  // Новий ручний вибір скасовує попередній прогноз і очікування геолокації.
   function start() {
     notify((current) => (current.service ? current : { text: '', kind: 'info', transient: false }));
     previewRequest.current?.abort();
@@ -122,6 +126,7 @@ export function Home() {
     show(null);
     return c;
   }
+  // Отриманий пакет перевіряється перед оновленням прогнозу, історії та повідомлень.
   async function fetchLocation(place: Place, c: AbortController, accuracy?: number | null) {
     const sequence = beginServiceOperation();
     last.current = place;
@@ -141,6 +146,7 @@ export function Home() {
         expires = expiry(forecast);
       if (!(expires > Date.parse(forecast.servedAtUtc)))
         throw Error('Строк актуальності прогнозу вже завершився. Оновіть прогноз.');
+      // Історія та адреса оновлюються лише після отримання придатного прогнозу.
       rememberLocation(forecast.location);
       const url = new URL(location.href);
       url.searchParams.set('locationId', place.locationId);
@@ -173,6 +179,7 @@ export function Home() {
       void fetchLocation(place, start());
     }
   }
+  // Вибрана підказка або координати підтверджуються сервером до запиту прогнозу.
   async function resolve(
     body: { lat: number; lon: number } | Pick<Candidate, 'provider' | 'externalId'>,
     accuracy?: number | null,
@@ -203,6 +210,7 @@ export function Home() {
       return false;
     }
   }
+  // Геолокація пристрою запускає попередній перегляд, який потребує окремої згоди.
   function locate() {
     if (geoPending.current || proposalRef.current) return;
     if (!isSecureContext || !navigator.geolocation) {
@@ -213,6 +221,7 @@ export function Home() {
       return;
     }
     manual.current = true;
+    // Номер операції не дозволяє пізній геолокації замінити ручний вибір.
     const id = ++geoId.current;
     previewRequest.current?.abort();
     const preview = new AbortController();
@@ -246,6 +255,7 @@ export function Home() {
         let warning =
           'Назви може не бути в довіднику. Можна використати координати або вибрати місто вручну.';
         try {
+          // Попередній підпис координат отримується до підтвердження та збереження локації.
           label = await request<LocationLabel | null>('/api/locations/preview', {
             method: 'POST',
             body: { lat, lon },
@@ -298,6 +308,7 @@ export function Home() {
     if (!accepted) return;
     proposalRef.current = null;
     propose(null);
+    // Після згоди передаються вихідні координати пристрою, а не центр населеного пункту.
     void resolve({ lat: accepted.lat, lon: accepted.lon }, accepted.accuracy);
   }
   useEffect(() => {
@@ -334,6 +345,7 @@ export function Home() {
         });
         return;
       }
+      // Початкова локація вибирається з URL, налаштувань профілю або локальної історії.
       const initial = guid(id)
         ? { locationId: id }
         : (account.profile?.defaultLocation ?? historyLocations()[0]);
@@ -601,6 +613,7 @@ export function Home() {
     </>
   );
 }
+// Атрибуція описує джерела й умови використання незалежно від повноти конкретного пакета.
 function Credits() {
   const link = (name: string, href: string) => (
     <a href={href} target="_blank" rel="noopener noreferrer">

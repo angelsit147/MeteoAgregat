@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MeteoAgregat.Infrastructure.WeatherProviders;
 
+// JSON Open-Meteo перетворюється на погодинні точки, періоди опадів і астрономію.
 public sealed class OpenMeteoMapper(
     WeatherNormalizer normalizer,
     TimeProvider clock,
@@ -25,6 +26,7 @@ public sealed class OpenMeteoMapper(
         var grid = map.Grid(dto.Latitude, dto.Longitude);
         var times = dto.Hourly.Get("time");
         var rows = map.Rows(times).ToArray();
+        // Погодинні масиви показників зіставляються за індексом часової мітки.
         for (var i = 0; i < rows.Length; i++)
         {
             var at = map.Timestamp(rows[i]);
@@ -42,6 +44,7 @@ public sealed class OpenMeteoMapper(
             Scalar("visibility", WeatherMetric.Visibility);
             point.Condition(dto.Hourly.Get("weather_code").At(i), WeatherConditionMapper.FromWmo);
             point.Day(dto.Hourly.Get("is_day").At(i));
+            // Імовірність опадів Open-Meteo стосується години, що завершується цією міткою.
             point.Precipitation(
                 WeatherProviderId.OpenMeteo,
                 PrecipitationEvent.AnyPrecipitation,

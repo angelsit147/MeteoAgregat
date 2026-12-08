@@ -57,6 +57,7 @@ function ProfileMessage({
   );
 }
 
+// Профіль відокремлює збережений стан, чернетку та повідомлення незалежних операцій.
 export function Profile() {
   const backgroundFailure = useRef<ServiceFailure | undefined>(undefined);
   const recoveredScopes = useRef<Record<string, number>>({});
@@ -165,6 +166,7 @@ export function Profile() {
         setNotes({ name: emptyNotice, settings: emptyNotice });
         setConflictSection(null);
       } else {
+        // Фонове оновлення не перезаписує незбережену чернетку поточного користувача.
         const previous = draftRef.current,
           saved = baselineRef.current;
         if (
@@ -256,10 +258,12 @@ export function Profile() {
       return false;
     }
   }
+  // Збереження секції профілю враховує версію даних і зміни, зроблені під час запиту.
   async function save(which: 'name' | 'settings') {
     const sent = draftRef.current,
       saved = baselineRef.current;
     if (!privateReady || sending.current || !owner || !sent || !saved) return;
+    // Незмінена форма не надсилає запит на оновлення профілю.
     if (!(which === 'name' ? nameChanged(sent, saved) : settingsChanged(sent, saved))) return;
     if (which === 'name' && !validName(sent.displayName)) {
       setNameError('Ім’я має містити від 1 до 80 символів.');
@@ -305,6 +309,7 @@ export function Profile() {
       account.user.displayName = changed.displayName;
       account.user.temperatureUnit = changed.temperatureUnit;
       announceSettings();
+      // Відповідь збереження поєднується з чернеткою без втрати новіших локальних змін.
       const latest = draftRef.current;
       updateBaseline(changed);
       updateDraft(latest ? mergeSavedProfile(latest, sent, changed, which) : changed);
@@ -332,6 +337,7 @@ export function Profile() {
       sending.current = false;
     }
   }
+  // Видалення потребує явного підтвердження й поточного пароля користувача.
   async function removeAccount(e: FormEvent) {
     e.preventDefault();
     if (!confirmed || !password || deleting) {
