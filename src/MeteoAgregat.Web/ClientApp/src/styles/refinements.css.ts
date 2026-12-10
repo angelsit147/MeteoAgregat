@@ -280,6 +280,8 @@ globalStyle('.metric-explanation p', {
 globalStyle('.openweather-credit', {
   display: 'inline-flex',
   alignItems: 'center',
+  marginInlineStart: '.5rem',
+  maxWidth: 'calc(100% - .5rem)',
   gap: '6px',
   flexWrap: 'wrap',
 });
